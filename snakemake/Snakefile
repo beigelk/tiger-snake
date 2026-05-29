@@ -1,0 +1,477 @@
+# ==============================================================================
+# IMPORTS
+# ==============================================================================
+
+import os
+import shutil
+import pandas as pd
+import json
+from itertools import product
+
+
+# ==============================================================================
+# PROJECT CONFIGURATION
+# ==============================================================================
+
+SCRIPTDIR = "snakemake/workflow/scripts"
+
+PROJECT_NAME    = config["PROJECT"]["NAME"]
+PROJECT_VERSION = config["PROJECT"]["VERSION"]
+
+SAMPLE_DIR      = config["SAMPLES"]["DATA_DIR"]
+
+METADATA_MAIN   = config["METADATA"]["MAIN"]
+METADATA_SUPP   = config["METADATA"]["SUPP"]
+METADATA_RENAME = config["METADATA"]["RENAME"]
+
+PROJECT = f"{PROJECT_NAME}_{PROJECT_VERSION}"
+
+METADATA_ADDITIONAL = config["METADATA"]["ADDITIONAL"]
+
+ANNOTATION_ADD_CELLTYPES = config["ANNOTATION"]["ADD_CELLTYPES"]
+ANNOTATION_TCR_ANNO_DATA_DIR = config["ANNOTATION"]["TCR_ANNO_DATA_DIR"]
+
+# ==============================================================================
+# DIRECTORY STRUCTURE
+# ==============================================================================
+
+OUTDIR          = f"output/{PROJECT}"
+
+META_INPUT      = f"{OUTDIR}/metadata/input"
+META_PROC       = f"{OUTDIR}/metadata/processed"
+
+SYMLINKS        = f"{OUTDIR}/symlinks"
+
+RESULTS         = f"{OUTDIR}/results"
+
+RES_PROCESSING       = f"{RESULTS}/01_processing"
+RES_INTEGRATION      = f"{RESULTS}/02_integration"
+RES_ANNOTATION       = f"{RESULTS}/03_annotation"
+RES_ANALYSIS         = f"{RESULTS}/04_analysis"
+RES_TCR              = f"{RESULTS}/05_tcr"
+RES_VISUALIZATION    = f"{RESULTS}/06_visualization"
+RES_SUBANALYSIS      = f"{RESULTS}/07_subanalysis"
+
+RES_PROCESSING_MAKE_SEURAT_OBJ     = f"{RES_PROCESSING}/make_seurat_obj"
+RES_PROCESSING_FILTER_AND_PROCESS  = f"{RES_PROCESSING}/filter_and_process"
+
+RES_INTEGRATION_MERGE_SEURAT_OBJS  = f"{RES_INTEGRATION}/merge_seurat_objs"
+RES_INTEGRATION_HARMONIZE_SEURAT   = f"{RES_INTEGRATION}/harmonize_seurat"
+
+RES_ANNOTATION_RUN_SINGLER         = f"{RES_ANNOTATION}/run_singler"
+RES_ANNOTATION_ANNOTATE_SEURAT     = f"{RES_ANNOTATION}/annotate_seurat"
+RES_ANNOTATION_ADD_TCR     = f"{RES_ANNOTATION}/add_tcr"
+
+RES_ANALYSIS_RUN_DEA               = f"{RES_ANALYSIS}/run_dea"
+RES_ANALYSIS_RUN_FGSEA             = f"{RES_ANALYSIS}/run_fgsea"
+
+RES_TCR_ADD_TCR                    = f"{RES_TCR}/add_tcr"
+RES_TCR_EPITOPE_ANALYSIS           = f"{RES_TCR}/epitope_analysis"
+RES_TCR_GET_EPITOPE_TABLES         = f"{RES_TCR}/get_epitope_tables"
+RES_TCR_GET_CLONOTYPE_OVERLAP      = f"{RES_TCR}/get_clonotype_overlap"
+RES_TCR_MORE_EPITOPE_FIGURES       = f"{RES_TCR}/more_epitope_figures"
+
+LOGS            = f"{OUTDIR}/logs"
+DATABASES       = f"{OUTDIR}/databases/"
+
+
+# Create required directories
+for path in [
+    META_INPUT,
+    META_PROC,
+    SYMLINKS,
+    RES_PROCESSING_MAKE_SEURAT_OBJ,
+    RES_PROCESSING_FILTER_AND_PROCESS,
+    RES_INTEGRATION_MERGE_SEURAT_OBJS,
+    RES_INTEGRATION_HARMONIZE_SEURAT,
+    RES_ANNOTATION_RUN_SINGLER,
+    RES_ANNOTATION_ANNOTATE_SEURAT,
+    RES_ANALYSIS_RUN_DEA,
+    RES_TCR_EPITOPE_ANALYSIS,
+    RES_TCR_GET_EPITOPE_TABLES,
+    RES_TCR_GET_CLONOTYPE_OVERLAP,
+    RES_TCR_MORE_EPITOPE_FIGURES,
+    RES_VISUALIZATION,
+    RES_SUBANALYSIS,
+    LOGS,
+    DATABASES,
+]:
+    os.makedirs(path, exist_ok=True)
+
+# ==============================================================================
+# ADDITIONAL CONFIGS
+# ==============================================================================
+# Annotation stuff
+ANNOTATION_LABEL_PREFIX =  config["ANNOTATION"]["LABEL_PREFIX"]
+ANNOTATION_SAMPLE_ID =  config["ANNOTATION"]["SAMPLE_ID"]
+
+TCR_SUBSET_INFO = config["TCR"]["TCR_SUBSET_INFO"]
+
+
+# ==============================================================================
+# BUILDING ANALYSIS JOBS
+# ==============================================================================
+
+# ==============================================================================
+# COPY INPUT METADATA
+# ==============================================================================
+
+for file in [METADATA_MAIN, METADATA_SUPP, METADATA_RENAME]:
+    shutil.copy(file, META_INPUT)
+
+
+# ==============================================================================
+# METADATA PREPARATION
+# ==============================================================================
+
+project_metadata_file = f"{META_PROC}/project_metadata.tsv"
+
+if not os.path.exists(project_metadata_file):
+    print("Metadata not found. Creating metadata file.")
+    shell(
+        f"Rscript snakemake/workflow/setup/prepare_metadata.R "
+        f"{METADATA_MAIN} {METADATA_SUPP} {METADATA_RENAME} {project_metadata_file}"
+    )
+
+project_metadata = pd.read_csv(project_metadata_file, sep="\t")
+
+samples = dict(
+    zip(
+        project_metadata["h5.file"],
+        project_metadata["updated.ID"],
+    )
+)
+
+def get_original_sample(renamed):
+    for orig, new in samples.items():
+        if new == renamed:
+            return orig
+    raise ValueError(f"No original sample found for {renamed}")
+
+
+# ==============================================================================
+# INDIVIDUAL PROCESSING OUTPUTS
+# ==============================================================================
+
+make_seurat_obj_outfiles = expand(
+    f"{RES_PROCESSING_MAKE_SEURAT_OBJ}/objects/{{s}}_Seurat.qs",
+    s=samples.values(),
+)
+
+filter_and_process_outfiles = expand(
+    f"{RES_PROCESSING_FILTER_AND_PROCESS}/objects/{{s}}_Seurat.qs",
+    s=samples.values(),
+)
+
+
+# ==============================================================================
+# MERGING AND INTEGRATION
+# ==============================================================================
+
+merged_seurat_object = (
+    f"{RES_INTEGRATION_MERGE_SEURAT_OBJS}/objects/"
+    f"{PROJECT}__MergedSeurat.qs"
+)
+
+harmonized_seurat = (
+    f"{RES_INTEGRATION_HARMONIZE_SEURAT}/objects/"
+    f"{PROJECT}__HarmonizedSeurat.qs"
+)
+
+# ==============================================================================
+# ADDING METADATA AND RELEVEL/ADDING CELLTYPES
+# ==============================================================================
+
+new_metadata_outfile = expand(
+    f"{META_PROC}/metadata_to_add{{ext}}", ext=['.rds', '.tsv']
+)
+new_annotation_outfile = expand(
+    f"{META_PROC}/annotation_releveling{{ext}}", ext=['.rds', '.tsv']
+)
+new_project_metadata_outfile = expand(
+    f"{META_PROC}/project_metadata_extended{{ext}}", ext=['.rds', '.tsv']
+)
+
+# ==============================================================================
+# ANNOTATION
+# ==============================================================================
+
+singler_anno = (
+    f"{RES_ANNOTATION_RUN_SINGLER}/objects/"
+    f"{PROJECT}__SingleR_Annotation_Monaco.qs"
+)
+
+annotated_seurat = (
+    f"{RES_ANNOTATION_ANNOTATE_SEURAT}/objects/"
+    f"{PROJECT}__AnnotatedSeurat.qs"
+)
+
+annotation_table_file = (
+    f"{RES_ANNOTATION_ANNOTATE_SEURAT}/tables/"
+    f"{PROJECT}__SingleRAnno_Monaco.tsv"
+)
+
+# ==============================================================================
+# ADDING TCR DATA
+# ==============================================================================
+
+# Intermediate TCR object, in case we need it later
+combined_tcr = (
+    f"{RES_ANNOTATION_ADD_TCR}/objects/"
+    f"{PROJECT}__combinedTCR.qs"
+)
+
+seurat_complete = (
+    f"{RES_ANNOTATION}/objects/"
+    f"{PROJECT}__Seurat_AllMetadata.qs"
+)
+print(seurat_complete)
+
+# ==============================================================================
+# MAIN OBJECT
+# ==============================================================================
+# for analysis, subsets in analyses.items():
+#     for subset in subsets:
+
+#         varname = f"seurat_{analysis.lower()}_{subset.lower()}"
+
+#         globals()[varname] = (
+#             f"{RES_ANNOTATION}/objects/"
+#             f"{PROJECT}__Seurat__{analysis}_{subset}.qs"
+#         )
+
+# ==============================================================================
+# CREATING SUBANALYSES
+# ==============================================================================
+
+
+# ------------------------------------------------------------------------------------------------------
+# SETUP FOR ANALYSES
+# ------------------------------------------------------------------------------------------------------
+# ==============================================================================
+# AUTO-CREATE SEURAT FILE VARIABLES FROM YAML
+# ==============================================================================
+
+
+SEURAT_OBJS = {}
+
+for analysis_name, analysis_params in config["ANALYSES"].items():
+    for obj_type, obj_params in analysis_params.items():
+        # Skip any non-object keys
+        if obj_type.upper() in ["SUBSET_INFO", "DIFF_EXP_INFO"]:
+            continue
+
+        seurat_varname = obj_params.get("SEURAT_OBJ")
+        if not seurat_varname:
+            raise ValueError(f"No SEURAT_OBJ defined for {analysis_name} / {obj_type}")
+
+        # Ensure subsets exist
+        subsets = obj_params.get("SUBSET_INFO", [])
+        for s in subsets:
+            for key in ["col", "criteria", "table", "table_id", "seurat_id", "invert", "leveling"]:
+                if key not in s or s[key] is None:
+                    s[key] = None
+
+        SEURAT_OBJS[(analysis_name, obj_type)] = {
+            "seurat_file": f"{RES_ANALYSIS}/{analysis_name}_{obj_type}/objects/{PROJECT}__{analysis_name}_{obj_type}__Seurat.qs",
+            "subsets": subsets,
+            "original_varname": seurat_varname
+        }
+
+        # Optionally inject globals for convenience
+        globals()[seurat_varname] = SEURAT_OBJS[(analysis_name, obj_type)]["seurat_file"]
+
+# Collect prepared Seurat objects
+seurat_all_objs = [
+    obj_info["seurat_file"]
+    for (analysis_name, obj_type), obj_info in SEURAT_OBJS.items()
+    if obj_type.upper() == "ALL"
+]
+
+seurat_tcr_objs = [
+    obj_info["seurat_file"]
+    for (analysis_name, obj_type), obj_info in SEURAT_OBJS.items()
+    if obj_type.upper() == "TCR"
+]
+
+print(seurat_complete)
+seurat_objs_to_subset = [*seurat_all_objs, *seurat_tcr_objs, seurat_complete]
+print(seurat_objs_to_subset)
+
+
+DIFF_EXP_COMBOS = {}
+
+
+for analysis_name, analysis_params in config["ANALYSES"].items():
+    for obj_type, obj_params in analysis_params.items():
+        # Skip keys that are not objects
+        if obj_type.upper() in ["SUBSET_INFO", "DIFF_EXP_INFO"]:
+            continue
+
+        diff_info = obj_params.get("DIFF_EXP_INFO", [{}])[0]  # single-item dict
+
+        # Extract lists
+        meta_cols = diff_info.get("META_COLS", [])
+        celltype_cols = diff_info.get("CELLTYPE_COLS", [])
+        group_by = diff_info.get("GROUP_BY", None)
+        comparisons = diff_info.get("COMPARISONS", None)
+        collect_results = diff_info.get("COLLECT_DIFFEXP_RESULTS", {})
+
+        combos = []
+
+        # Build all combinations of meta_col × celltype_col
+        for meta_col, celltype_col in product(meta_cols, celltype_cols):
+            combos.append({
+                "meta_col": meta_col,
+                "celltype_col": celltype_col,
+                "group_by": group_by,
+                "comparisons": comparisons,
+                "collect_results": collect_results
+            })
+
+        DIFF_EXP_COMBOS[(analysis_name, obj_type)] = combos
+print(DIFF_EXP_COMBOS)
+
+# ------------------------------------------------------------------------------------------------------
+# ANALYSIS
+# ------------------------------------------------------------------------------------------------------
+# ==============================================================================
+# PREPARE ANALYSIS FILES
+# ==============================================================================
+analysis_files = [obj_info["seurat_file"] for obj_info in SEURAT_OBJS.values()]
+print(analysis_files)
+
+# ==============================================================================
+# ==============================================================================
+# DIFFERENTIAL EXPRESSION & FGSEA
+# ==============================================================================
+
+all_de_touchfiles = []
+for (analysis_name, obj_type), combos in DIFF_EXP_COMBOS.items():
+    for i, combo in enumerate(combos):
+        outfile = (
+            RES_ANALYSIS_RUN_DEA + f"/{analysis_name}/{combo['meta_col']}__{combo['celltype_col']}/"
+            f"{PROJECT}__{analysis_name}__FindMarkers__{combo['meta_col']}__{combo['celltype_col']}__outfile_list.tsv"
+        )
+        all_de_touchfiles.append(outfile)
+# # `all_de_touchfiles` can now be used in rule all
+# print(all_de_touchfiles)
+
+run_fgsea_file = (
+    f"{RES_ANALYSIS_RUN_FGSEA}/tables/"
+    f"{PROJECT}__fgsea_outfile_list.tsv"
+)
+
+
+# ==============================================================================
+# EPITOPE ANALYSIS
+# ==============================================================================
+
+epitope_seurat_base = (
+    f"{RES_TCR_EPITOPE_ANALYSIS}/objects/"
+    f"{PROJECT}__TCR__anno_epitopes_editdist_"
+)
+
+epitope_seurat_files = expand(
+    f"epitope_seurat_base"
+    f"{{edit_dist}}.qs",
+    edit_dist=[0, 1, 2],
+)
+
+epitope_tbls_base = (
+    f"{RES_TCR_EPITOPE_ANALYSIS}/tables/"
+    f"{PROJECT}__Trex_annotated_epitopes__"
+)
+
+epitope_figs_base = (
+    f"{RES_TCR_EPITOPE_ANALYSIS}/figures/"
+    f"{PROJECT}__Trex_annotated_epitopes__"
+)
+
+# ==============================================================================
+# EPITOPE TABLES
+# ==============================================================================
+
+get_epitope_tables_touch = expand(
+    f"{RES_TCR_GET_EPITOPE_TABLES}/tables/"
+    f"{PROJECT}__{{edit_dist}}__touch.txt",
+    edit_dist=[0, 1, 2],
+)
+
+get_epitope_tables_tbls_base = (
+    f"{RES_TCR_GET_EPITOPE_TABLES}/tables/"
+    f"{PROJECT}__Trex_annotated_epitopes__"
+)
+
+get_epitope_tables_figs_base = (
+    f"{RES_TCR_GET_EPITOPE_TABLES}/figures/"
+    f"{PROJECT}__Trex_annotated_epitopes__"
+)
+
+# ==============================================================================
+# CLONOTYPE OVERLAP
+# ==============================================================================
+
+get_clonotype_overlap_tables_touch = expand(
+    f"{RES_TCR_GET_CLONOTYPE_OVERLAP}/tables/"
+    f"{PROJECT}__{{edit_dist}}__touch.txt",
+    edit_dist=[0, 1, 2],
+)
+
+get_clonotype_overlap_figs_base = (
+    f"{RES_TCR_GET_CLONOTYPE_OVERLAP}/tables/"
+    f"{PROJECT}__Trex_clonotype_overlap__"
+)
+
+get_clonotype_overlap_tbls_base = (
+    f"{RES_TCR_GET_CLONOTYPE_OVERLAP}/figures/"
+    f"{PROJECT}__Trex_clonotype_overlap__"
+)
+
+
+# ==============================================================================
+# FINAL TARGETS
+# ==============================================================================
+
+output_files = [
+    *make_seurat_obj_outfiles,
+    *filter_and_process_outfiles,
+    merged_seurat_object,
+    harmonized_seurat,
+    singler_anno,
+    new_metadata_outfile,
+    new_annotation_outfile,
+    annotated_seurat,
+    new_project_metadata_outfile,
+    combined_tcr,
+    seurat_complete,
+    analysis_files,
+    all_de_touchfiles
+    # seurat_all_objs,
+    # seurat_tcr_objs
+    # all_de_touch_files,
+
+    # *epitope_seurat_files,
+    # *get_epitope_tables_touch,
+    # *get_clonotype_overlap_tables_touch,
+]
+
+
+# ==============================================================================
+# INCLUDE RULE FILES
+# ==============================================================================
+
+include: "workflow/rules/01_processing.smk"
+include: "workflow/rules/02_integration.smk"
+include: "workflow/rules/03_annotation.smk"
+include: "workflow/rules/04_analysis.smk"
+include: "workflow/rules/05_tcr.smk"
+
+
+# ==============================================================================
+# DEFAULT TARGET
+# ==============================================================================
+
+rule all:
+    input:
+        output_files

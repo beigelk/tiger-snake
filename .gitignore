@@ -1,30 +1,49 @@
-# Ignore IDE stuff
-.vscode
-
-# Ignore snakemake logging
-.snakemake
+data/
+tmp/
+metadata/
+renv/
+logs/
+output/
+databases/
+cleanup/
+results/
+previous_results/
+*moving/
 
 # R files
 .Rprofile
 .Renviron
 
-# Ignore renv lib
-renv/
+# Other workspace files
+screenlog*
+.snakemake
 
-# Ignore project configs but not example config
-config/
-
-# Ignore project input and output
-input/
-output/
-
-# Ignore temp files
-temp/
-tmp/
-
-# Ignore images
-*.pdf
-*.png
-
-# Ignore MacOS browser files
+# Mac DS
 .DS_Store
+
+# Project results files
+snakemake/results
+
+# exclude PDFs & pngs
+/*.pdf
+/*.png
+
+# Orphan figs (temp) 
+# TODO: clean up
+orphan_results/
+
+# IDE files
+.vscode/
+.idea/
+.lintr
+
+# Directory with files for debugging
+debugging/
+
+# Ignore all yaml config files in config/ folder
+config/*.yaml
+!config/config.yaml
+
+# But DO NOT ignore the config.template.yaml file
+!config/config.template.yaml
+
