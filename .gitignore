@@ -1,0 +1,30 @@
+# Ignore IDE stuff
+.vscode
+
+# Ignore snakemake logging
+.snakemake
+
+# R files
+.Rprofile
+.Renviron
+
+# Ignore renv lib
+renv/
+
+# Ignore project configs but not example config
+config/
+
+# Ignore project input and output
+input/
+output/
+
+# Ignore temp files
+temp/
+tmp/
+
+# Ignore images
+*.pdf
+*.png
+
+# Ignore MacOS browser files
+.DS_Store
