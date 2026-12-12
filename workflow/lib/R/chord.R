@@ -1,17 +1,20 @@
-# =============================================================================
-# Compile DE results across comparisons + chord diagrams
+###############################################################################
+# File:     chord.R
+# Purpose:  Compile top DE genes across comparisons and draw chord diagrams
 #
-# Works on the folder structure written by RunPairwiseDE(),
-# RunPairwisePseudobulkDE() and RunPairwiseCloneSizePseudobulkDE():
-#   <input_prefix>/<comparison>/<cell_type>/<comparison>__<cell_type>__results_raw.tsv
+# Description:
+#   From utils/de_chord.R. Works on the folder layout written by de.R,
+#   pseudobulk.R and pseudobulk_clone.R. RunChord() (the CFG wrapper) is gone:
+#   call RunChordDE() with input_prefix and the comparisons or clone levels.
 #
-# Requires your utilities file (log_message, write_table) plus: circlize,
-# readr, dplyr (and openxlsx if write_xlsx = TRUE).
+#   Every argument that used to default to a CFG list field is now an
+#   explicit argument (required where it was a path or column, the old CFG
+#   value otherwise). log_message(), write_table() and plot_pdf_and_png()
+#   come from snake-core (core/R), loaded by snake_init().
 #
-# Typical use: one comparison per condition (e.g. the same clone-size contrast
-# in Control / Disease A / Disease B), then a chord diagram per cell type that
-# links each condition to its top DEGs, link width = |log2FC|.
-# =============================================================================
+# Usage (after snake_init()):
+#   source(file.path(smk@scriptdir, "..", "..", "..", "lib", "R", "chord.R"))
+###############################################################################
 
 .chord_null <- function(x, y) if (is.null(x)) y else x
 
@@ -26,8 +29,7 @@
 #'   names are the display labels used as chord sectors, e.g.
 #'   `c(Control = "Control_Hyperexpanded_vs_Single", Disease = "Disease_Hyperexpanded_vs_Single")`.
 #'   Unnamed entries use the comparison name as label. Order = sector order.
-#' @param input_prefix Folder containing the comparison folders. Default
-#'   `CFG$de_output_prefix`.
+#' @param input_prefix Folder containing the comparison folders (required).
 #' @param cell_types Optional character vector to restrict cell types.
 #' @param which "raw" (default; thresholds below are applied here) or "filtered"
 #'   (tables already filtered by the DE run).
@@ -43,17 +45,17 @@
 #' @export
 CompileDEResults <- function(
     comparisons,
-    input_prefix = CFG$de_output_prefix,
+    input_prefix,
     cell_types = NULL,
     which = c("raw", "filtered"),
     direction = c("positive", "negative", "both"),
     top_n = 20,
-    padj_thresh = CFG$filter_padj,
-    log2fc_thresh = CFG$filter_log2fc,
+    padj_thresh = 0.05,
+    log2fc_thresh = 0.25,
     min_pct = NULL,
-    log2fc_col = CFG$log2fc_col,
-    padj_col = CFG$padj_col,
-    label_col = CFG$label_col,
+    log2fc_col = "avg_log2FC",
+    padj_col = "p_val_adj",
+    label_col = "gene",
     verbose = TRUE
 ) {
 
@@ -391,13 +393,13 @@ PlotChord <- function(
     compiled, cell_type,
     group_order = NULL, group_colors = NULL,
     direction = c("positive", "negative", "both"),
-    log2fc_col = CFG$log2fc_col, label_col = CFG$label_col,
+    log2fc_col = "avg_log2FC", label_col = "gene",
     gene_colors = NULL, gene_seed = 1, link_alpha = 0.6,
     plot_title = NULL, big_gap = 20, label_cex = 0.8,
     save = FALSE, filename = NULL,
-    height = .chord_null(CFG$chord_height, 10),
-    width  = .chord_null(CFG$chord_width, 10),
-    res    = .chord_null(CFG$chord_res, 600)
+    height = 10,
+    width  = 10,
+    res    = 600
 ) {
 
   if (!requireNamespace("circlize", quietly = TRUE)) stop("The 'circlize' package is required.")
@@ -467,22 +469,22 @@ PlotChord <- function(
 #' @keywords internal
 .run_chord_set <- function(
     comparisons,
-    input_prefix = CFG$de_output_prefix,
-    output_prefix = paste0(CFG$de_output_prefix, "_chord"),
+    input_prefix,
+    output_prefix,
     set_name = "chord",
     cell_types = NULL,
     directions = c("positive", "negative"),
     which = c("raw", "filtered"),
     top_n = 20,
-    padj_thresh = CFG$filter_padj,
-    log2fc_thresh = CFG$filter_log2fc,
+    padj_thresh = 0.05,
+    log2fc_thresh = 0.25,
     min_pct = NULL,
-    log2fc_col = CFG$log2fc_col, padj_col = CFG$padj_col, label_col = CFG$label_col,
+    log2fc_col = "avg_log2FC", padj_col = "p_val_adj", label_col = "gene",
     group_colors = NULL, gene_seed = 1, link_alpha = 0.6, big_gap = 20, label_cex = 0.8,
     write_tsv = TRUE, write_xlsx = TRUE, make_plots = TRUE,
-    height = .chord_null(CFG$chord_height, 10),
-    width  = .chord_null(CFG$chord_width, 10),
-    res    = .chord_null(CFG$chord_res, 600),
+    height = 10,
+    width  = 10,
+    res    = 600,
     verbose = TRUE
 ) {
 
@@ -622,14 +624,6 @@ PlotChord <- function(
 
 .chord_safe <- function(x) gsub("[^A-Za-z0-9._-]+", "_", x)
 
-# Folder holding the clone-size DE results (what RunChord() reads by default)
-.chord_default_input <- function(cfg = CFG) {
-  .chord_null(
-    cfg$chord_input_prefix,
-    .chord_null(cfg$cs_output_prefix, paste0(cfg$de_output_prefix, "_clonesize"))
-  )
-}
-
 
 #' List the comparisons available in a DE results folder
 #'
@@ -639,7 +633,7 @@ PlotChord <- function(
 #'
 #' @return data.frame: comparison, condition, group1 (higher level), group2 (reference).
 #' @export
-ListDEComparisons <- function(input_prefix = .chord_default_input()) {
+ListDEComparisons <- function(input_prefix) {
 
   if (!requireNamespace("readr", quietly = TRUE)) stop("The 'readr' package is required.")
   if (!dir.exists(input_prefix)) stop(sprintf("Folder not found: %s", input_prefix))
@@ -779,22 +773,22 @@ RunChordDE <- function(
     condition = NULL,
     clone_levels = NULL,
     comparisons = NULL,
-    input_prefix = .chord_default_input(),
+    input_prefix,
     output_prefix = paste0(input_prefix, "_chord"),
     set_name = NULL,
     cell_types = NULL,
     directions = c("positive", "negative"),
     which = c("raw", "filtered"),
     top_n = 20,
-    padj_thresh = CFG$filter_padj,
-    log2fc_thresh = CFG$filter_log2fc,
+    padj_thresh = 0.05,
+    log2fc_thresh = 0.25,
     min_pct = NULL,
-    log2fc_col = CFG$log2fc_col, padj_col = CFG$padj_col, label_col = CFG$label_col,
+    log2fc_col = "avg_log2FC", padj_col = "p_val_adj", label_col = "gene",
     group_colors = NULL, gene_seed = 1, link_alpha = 0.6, big_gap = 20, label_cex = 0.8,
     write_tsv = TRUE, write_xlsx = TRUE, make_plots = TRUE,
-    height = .chord_null(CFG$chord_height, 10),
-    width  = .chord_null(CFG$chord_width, 10),
-    res    = .chord_null(CFG$chord_res, 600),
+    height = 10,
+    width  = 10,
+    res    = 600,
     verbose = TRUE
 ) {
 
@@ -847,82 +841,3 @@ RunChordDE <- function(
 #'                                   clone_col = "cloneSize",
 #'                                   clone_levels = c("Single", "Hyperexpanded"))
 #'   RunChord(res)
-#'
-#' With no arguments it reads the results folder from CFG (`CFG$cs_output_prefix`)
-#' and plots every condition and contrast it finds. `condition` / `clone_levels`
-#' narrow the selection; any other named argument is passed to `RunChordDE()`
-#' and overrides CFG.
-#'
-#' Optional CFG fields (defaults in brackets): CFG$chord_input_prefix
-#' [CFG$cs_output_prefix], CFG$chord_output_prefix [<input>_chord],
-#' CFG$chord_directions [positive, negative], CFG$chord_top_n [20],
-#' CFG$chord_which ["raw"], CFG$chord_min_pct [NULL], CFG$chord_colors [NULL],
-#' CFG$chord_gene_seed [1], CFG$chord_link_alpha [0.6],
-#' CFG$chord_height/width [10], CFG$chord_res [600].
-#' @export
-RunChord <- function(de_res = NULL, condition = NULL, clone_levels = NULL, cfg = CFG, ...) {
-
-  if (!is.null(de_res)) {
-    if (is.null(de_res$output_prefix)) stop("'de_res' has no output_prefix; pass the object returned by RunCloneSizePseudobulkDE().")
-    input_prefix <- de_res$output_prefix
-    if (is.null(condition))    condition    <- de_res$condition_levels
-    if (is.null(clone_levels)) clone_levels <- de_res$clone_levels
-  } else {
-    input_prefix <- .chord_default_input(cfg)
-    if (is.null(clone_levels)) clone_levels <- cfg$clone_levels
-  }
-
-  args <- list(
-    condition     = condition,
-    clone_levels  = clone_levels,
-    input_prefix  = input_prefix,
-    output_prefix = cfg$chord_output_prefix,
-    directions    = cfg$chord_directions,
-    which         = cfg$chord_which,
-    top_n         = cfg$chord_top_n,
-    padj_thresh   = cfg$filter_padj,
-    log2fc_thresh = cfg$filter_log2fc,
-    min_pct       = cfg$chord_min_pct,
-    log2fc_col    = cfg$log2fc_col,
-    padj_col      = cfg$padj_col,
-    label_col     = cfg$label_col,
-    group_colors  = cfg$chord_colors,
-    gene_seed     = cfg$chord_gene_seed,
-    link_alpha    = cfg$chord_link_alpha,
-    height        = cfg$chord_height,
-    width         = cfg$chord_width,
-    res           = cfg$chord_res,
-    verbose       = cfg$verbose
-  )
-
-  extra <- list(...)
-  args[names(extra)] <- extra
-  args <- args[!vapply(args, is.null, logical(1))]   # unset CFG fields fall back to defaults
-
-  do.call(RunChordDE, args)
-}
-
-
-# -----------------------------------------------------------------------------
-# Example
-# -----------------------------------------------------------------------------
-# res <- RunCloneSizePseudobulkDE(
-#   condition    = c("Control", "Disease A", "Disease B"),
-#   clone_col    = "cloneSize",
-#   clone_levels = c("Single", "Hyperexpanded")
-# )
-#
-# RunChord(res)                                   # nothing else to specify
-# RunChord(res, condition = c("Control", "Disease A"))   # subset / reorder sectors
-# RunChord(res, top_n = 15, directions = "positive")
-#
-# # Later session, from disk only:
-# ListDEComparisons()                             # what is available
-# RunChord(clone_levels = c("Single", "Hyperexpanded"))
-#
-# # One cell type, custom colours (compile + plot):
-# comp <- CompileDEResults(
-#   c(Control = "Control_Hyperexpanded_vs_Single", `Disease A` = "Disease_A_Hyperexpanded_vs_Single"),
-#   input_prefix = CFG$cs_output_prefix, direction = "positive", top_n = 15
-# )
-# PlotChord(comp, "CD8 T", direction = "positive")

@@ -1,17 +1,20 @@
-# =============================================================================
-# Pseudobulk DE between TCR clone-size groups, within each condition and cell type
+###############################################################################
+# File:     pseudobulk_clone.R
+# Purpose:  Pseudobulk DE between TCR clone-size groups within each condition
 #
-# Companion to pseudobulk_de_functions.R. Requires your utilities file
-# (log_message, write_table, plot_pdf_and_png, .make_pairwise_volcano) and
-# Matrix, edgeR, limma (DESeq2 optional).
+# Description:
+#   From utils/pseudobulk_clone.R. Comparison names are
+#   <condition>_<higher clone group>_vs_<lower clone group>; output layout as
+#   RunPairwiseDE() (source de.R first).
 #
-# Output layout/columns match RunPairwiseDE() so list_de_results(),
-# LoadAndPlotVolcano(), RunFgseaDE(), RunFgsea() etc. work unchanged.
-# The condition is embedded in the comparison name:
-#   <condition>_<higher clone group>_vs_<lower clone group>
-#   e.g.  Disease_Large_vs_Small
-# and `group1` / `group2` hold the original (unsanitized) clone-group labels.
-# =============================================================================
+#   Every argument that used to default to a CFG list field is now an
+#   explicit argument (required where it was a path or column, the old CFG
+#   value otherwise). log_message(), write_table() and plot_pdf_and_png()
+#   come from snake-core (core/R), loaded by snake_init().
+#
+# Usage (after snake_init()):
+#   source(file.path(smk@scriptdir, "..", "..", "..", "lib", "R", "pseudobulk_clone.R"))
+###############################################################################
 
 .cs_null <- function(x, y) if (is.null(x)) y else x
 
@@ -39,15 +42,15 @@
 #' @param clone_levels   the specific clone-size groups to compare, reference first,
 #'   e.g. c("Single", "Hyperexpanded"). Two levels = one comparison; more than two
 #'   = every pairwise comparison. Cells in other groups are excluded.
-#' @param sample_col,celltype_col,condition_col metadata columns; default to CFG.
+#' @param sample_col,celltype_col,condition_col metadata columns; required.
 #' @param min_cells      min cells for a donor x clone group x cell type pseudobulk.
 #' @param min_donors     min donors having BOTH groups for a comparison to be tested.
 #' @export
 RunPairwiseCloneSizePseudobulkDE <- function(
     seurat_obj, condition = NULL, clone_col, clone_levels,
-    output_prefix = paste0(CFG$de_output_prefix, "_clonesize"),
-    sample_col = CFG$sample_col, celltype_col = CFG$celltype_col,
-    condition_col = CFG$condition_col,
+    output_prefix,
+    sample_col, celltype_col,
+    condition_col,
     assay = "RNA", method = c("edgeR", "DESeq2"),
     min_cells = 10, min_donors = 3,
     filter_log2fc = 0.25, filter_padj = 0.05,
@@ -89,7 +92,7 @@ RunPairwiseCloneSizePseudobulkDE <- function(
   md <- seurat_obj@meta.data
   for (arg in c("sample_col", "celltype_col", "condition_col", "clone_col")) {
     if (is.null(get(arg)) || !nzchar(get(arg)))
-      stop(sprintf("'%s' is not set (pass it, or set the matching CFG field).", arg))
+      stop(sprintf("'%s' is not set (it is a required argument).", arg))
   }
   need <- c(sample_col, celltype_col, condition_col, clone_col)
   if (any(!need %in% colnames(md)))
@@ -434,94 +437,3 @@ RunPairwiseCloneSizePseudobulkDE <- function(
 
 
 #' Run clone-size pseudobulk DE with a minimal call
-#'
-#' The three things you normally change are direct arguments; everything else
-#' (sample_col, celltype_col, condition_col, assay, thresholds, volcano
-#' settings, ...) comes from `CFG`. Extra named arguments are passed on to
-#' `RunPairwiseCloneSizePseudobulkDE()` and override CFG.
-#'
-#' @param condition Condition value(s) used to subset the object, e.g.
-#'   `"Disease A"`. NULL = every condition, each analysed separately.
-#' @param clone_col Metadata column holding the clone-size group of each cell.
-#' @param clone_levels The clone-size groups to compare, reference first.
-#'   Two levels = one comparison; more = all pairwise comparisons.
-#'
-#' Optional CFG fields (defaults in brackets):
-#'   CFG$sample_col, CFG$celltype_col, CFG$condition_col   (required)
-#'   CFG$cs_output_prefix [paste0(CFG$de_output_prefix, "_clonesize")]
-#'   CFG$pb_method ["edgeR"], CFG$cs_min_cells [10], CFG$cs_min_donors [3],
-#'   CFG$pb_show_plots [FALSE], CFG$pb_print_design [TRUE]
-#' @export
-RunCloneSizePseudobulkDE <- function(
-    condition = NULL,
-    clone_col = CFG$clone_col,
-    clone_levels = CFG$clone_levels,
-    cfg = CFG,
-    ...
-) {
-
-  if (is.null(cfg$seurat_obj)) stop("CFG$seurat_obj is NULL -- set it to your Seurat object.")
-  if (is.null(clone_col)) stop("Supply 'clone_col' (or set CFG$clone_col).")
-  if (is.null(clone_levels)) stop("Supply 'clone_levels' (or set CFG$clone_levels).")
-
-  args <- list(
-    seurat_obj    = cfg$seurat_obj,
-    condition     = condition,
-    clone_col     = clone_col,
-    clone_levels  = clone_levels,
-    output_prefix = .cs_null(cfg$cs_output_prefix, paste0(cfg$de_output_prefix, "_clonesize")),
-    sample_col    = cfg$sample_col,
-    celltype_col  = cfg$celltype_col,
-    condition_col = cfg$condition_col,
-    assay         = cfg$assay,
-    method        = .cs_null(cfg$pb_method, "edgeR"),
-    min_cells     = .cs_null(cfg$cs_min_cells, 10),
-    min_donors    = .cs_null(cfg$cs_min_donors, 3),
-    filter_log2fc = cfg$filter_log2fc,
-    filter_padj   = cfg$filter_padj,
-    log2fc_col    = cfg$log2fc_col,
-    padj_col      = cfg$padj_col,
-    label_col     = cfg$label_col,
-    volcano_top_n_labels = cfg$volcano_top_n_labels,
-    volcano_height = cfg$volcano_height,
-    volcano_width  = cfg$volcano_width,
-    volcano_res    = cfg$volcano_res,
-    show_plots     = .cs_null(cfg$pb_show_plots, FALSE),
-    print_design   = .cs_null(cfg$pb_print_design, TRUE),
-    verbose        = cfg$verbose
-  )
-
-  extra <- list(...)
-  args[names(extra)] <- extra
-  args <- args[!vapply(args, is.null, logical(1))]   # unset CFG fields fall back to function defaults
-
-  do.call(RunPairwiseCloneSizePseudobulkDE, args)
-}
-
-
-# -----------------------------------------------------------------------------
-# Example
-# -----------------------------------------------------------------------------
-# (one-time CFG setup: sample_col, celltype_col, condition_col already set)
-# CFG$sample_col <- "donor_id"
-#
-# # Hyperexpanded vs Single, in Disease A only:
-# res <- RunCloneSizePseudobulkDE(
-#   condition    = "Disease A",
-#   clone_col    = "cloneSize",
-#   clone_levels = c("Single", "Hyperexpanded")     # reference first
-# )
-#
-# # Three levels (all pairwise), two conditions:
-# res <- RunCloneSizePseudobulkDE(
-#   condition    = c("Control", "Disease A"),
-#   clone_col    = "cloneSize",
-#   clone_levels = c("Single", "Medium", "Large")
-# )
-#
-# # Then the chord diagram across conditions (see de_chord_functions.R):
-# CFG$chord_input_prefix <- CFG$cs_output_prefix
-# CFG$chord_comparisons  <- c(
-#   Control     = "Control_Hyperexpanded_vs_Single",
-#   `Disease A` = "Disease_A_Hyperexpanded_vs_Single"
-# )

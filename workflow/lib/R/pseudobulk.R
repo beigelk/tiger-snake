@@ -1,15 +1,20 @@
-# =============================================================================
-# Pseudobulk differential expression (drop-in companion to RunPairwiseDE)
+###############################################################################
+# File:     pseudobulk.R
+# Purpose:  Pseudobulk DE (edgeR QL or DESeq2) with sample covariates
 #
-# Requires the functions from your utilities file to be loaded first:
-#   log_message(), write_table(), plot_pdf_and_png(), .make_pairwise_volcano()
-# and the packages: Matrix, edgeR, limma (and DESeq2 if method = "DESeq2").
+# Description:
+#   From utils/pseudobulk.R and dev/tcell_pseudobulk.R. Same output layout and
+#   columns as RunPairwiseDE() (de.R, which must be sourced first for
+#   .make_pairwise_volcano()).
 #
-# Output layout, file names and column names match RunPairwiseDE(), so these
-# all work unchanged on the pseudobulk results:
-#   PlotVolcano(), LoadAndPlotVolcano(), list_de_results(),
-#   RunFgseaDE(), RunFgsea(), LoadAndPlotFgsea(), list_fgsea_results()
-# =============================================================================
+#   Every argument that used to default to a CFG list field is now an
+#   explicit argument (required where it was a path or column, the old CFG
+#   value otherwise). log_message(), write_table() and plot_pdf_and_png()
+#   come from snake-core (core/R), loaded by snake_init().
+#
+# Usage (after snake_init()):
+#   source(file.path(smk@scriptdir, "..", "..", "..", "lib", "R", "pseudobulk.R"))
+###############################################################################
 
 .pb_null <- function(x, y) if (is.null(x)) y else x
 
@@ -477,70 +482,3 @@ RunPairwisePseudobulkDE <- function(
 
   invisible(obj)
 }
-
-
-#' Run the pseudobulk DE pipeline using CFG
-#'
-#' Same idea as RunDE(). Needs these CFG fields in addition to the ones RunDE()
-#' already uses (seurat_obj, celltype_col, condition_col, condition_levels,
-#' assay, filter_log2fc, filter_padj, log2fc_col, padj_col, label_col,
-#' volcano_*, verbose):
-#'   CFG$sample_col        sample/donor column
-#'   CFG$covariates        e.g. c("age", "sex", "medication")
-#' Optional (defaults in brackets):
-#'   CFG$pb_output_prefix  [paste0(CFG$de_output_prefix, "_pseudobulk")]
-#'   CFG$pb_method         ["edgeR"]   or "DESeq2"
-#'   CFG$pb_min_cells      [10]        min cells per sample x cell type
-#'   CFG$pb_min_samples    [3]         min samples per condition
-#'   CFG$pb_print_design   [TRUE]
-#' @export
-RunPseudobulkDE <- function(cfg = CFG) {
-
-  if (is.null(cfg$seurat_obj)) stop("CFG$seurat_obj is NULL -- set it before calling RunPseudobulkDE().")
-  if (is.null(cfg$sample_col)) stop("CFG$sample_col is NULL -- set it to your sample/donor column.")
-
-  RunPairwisePseudobulkDE(
-    seurat_obj       = cfg$seurat_obj,
-    sample_col       = cfg$sample_col,
-    celltype_col     = cfg$celltype_col,
-    condition_col    = cfg$condition_col,
-    condition_levels = cfg$condition_levels,
-    covariates       = cfg$covariates,
-    output_prefix    = .pb_null(cfg$pb_output_prefix, paste0(cfg$de_output_prefix, "_pseudobulk")),
-    assay            = cfg$assay,
-    method           = .pb_null(cfg$pb_method, "edgeR"),
-    min_cells        = .pb_null(cfg$pb_min_cells, 10),
-    min_samples      = .pb_null(cfg$pb_min_samples, 3),
-    filter_log2fc    = cfg$filter_log2fc,
-    filter_padj      = cfg$filter_padj,
-    log2fc_col       = cfg$log2fc_col,
-    padj_col         = cfg$padj_col,
-    label_col        = cfg$label_col,
-    volcano_top_n_labels = cfg$volcano_top_n_labels,
-    volcano_height   = cfg$volcano_height,
-    volcano_width    = cfg$volcano_width,
-    volcano_res      = cfg$volcano_res,
-    print_design     = .pb_null(cfg$pb_print_design, TRUE),
-    verbose          = cfg$verbose
-  )
-}
-
-
-# -----------------------------------------------------------------------------
-# Example
-# -----------------------------------------------------------------------------
-# CFG$sample_col        <- "donor_id"
-# CFG$covariates        <- c("age", "sex", "medication")
-# CFG$pb_output_prefix  <- "results/DE_pseudobulk"
-#
-# pb_res <- RunPseudobulkDE()
-#
-# # volcano re-plots / listing work on the pseudobulk folder:
-# list_de_results(output_prefix = CFG$pb_output_prefix)
-# LoadAndPlotVolcano("disease_vs_control", "Microglia", output_prefix = CFG$pb_output_prefix)
-#
-# # fgsea on the pseudobulk results (use a separate fgsea folder so you don't
-# # overwrite the single-cell fgsea results):
-# cfg_pb <- CFG
-# cfg_pb$fgsea_output_prefix <- "results/fgsea_pseudobulk"
-# pb_fgsea <- RunFgsea(pb_res, cfg = cfg_pb)
