@@ -1,49 +1,27 @@
-data/
-tmp/
-metadata/
-renv/
-logs/
+# Outputs, logs and Snakemake state
 output/
-databases/
-cleanup/
-results/
-previous_results/
-*moving/
+tmp/
+.snakemake/
 
-# R files
-.Rprofile
+# Inputs (h5 files, contigs, sample sheets of real projects)
+input/
+data/
+
+# Tests
+tests/data/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# R env and startup files
 .Renviron
+.Rprofile
+renv/
 
-# Other workspace files
-screenlog*
-.snakemake
-
-# Mac DS
-.DS_Store
-
-# Project results files
-snakemake/results
-
-# exclude PDFs & pngs
-/*.pdf
-/*.png
-
-# Orphan figs (temp) 
-# TODO: clean up
-orphan_results/
-
-# IDE files
+# Editors and OS
 .vscode/
 .idea/
-.lintr
+.DS_Store
 
-# Directory with files for debugging
-debugging/
-
-# Ignore all yaml config files in config/ folder
-config/*.yaml
-!config/config.yaml
-
-# But DO NOT ignore the config.template.yaml file
-!config/config.template.yaml
-
+# Default R graphics device output
+Rplots.pdf

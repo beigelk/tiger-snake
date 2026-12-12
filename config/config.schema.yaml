@@ -1,0 +1,168 @@
+# JSON Schema for config.yaml. Snakemake checks the config against this file
+# at start-up (workflow/Snakefile) and fills in the defaults below, so every
+# option is documented here once.
+$schema: "https://json-schema.org/draft/2020-12/schema"
+description: tiger-snake configuration
+type: object
+required: [project, datasets]
+
+properties:
+  project:
+    type: object
+    required: [name]
+    properties:
+      name: {type: string, description: "Project name; outputs go to {output_root}/{name}_{version}"}
+      version: {type: string, default: "v0.1.0"}
+      output_root: {type: string, default: "output", description: "Folder that holds every project's outputs (on the cluster: /scr1/users/<username>/...)"}
+
+  seed: {type: integer, default: 42, description: "Random seed set at the start of every R script"}
+  debug:
+    type: boolean
+    default: false
+    description: >
+      Save each R job's Snakemake object to {output}/debug/<module>/<job>.rds,
+      so the script can be re-run by hand (see README, 'Debugging')
+
+  modules:
+    type: array
+    items: {type: string, enum: [setup, preprocess, integrate, annotate, repertoire, analysis, visualization, custom, report]}
+    default: [setup, preprocess, integrate]
+    description: Modules to run. They always run in pipeline order, and each needs the ones before it (see MODULE_NEEDS in workflow/Snakefile).
+
+  software:
+    type: object
+    default: {}
+    properties:
+      mode:
+        type: string
+        enum: [conda, conda_yaml, container, none]
+        default: conda
+        description: >
+          conda = named per-module envs from envs/create_module_envs.sh;
+          conda_yaml = Snakemake builds envs from each env file;
+          container = Singularity/Apptainer images; none = use the active env
+      env_prefix: {type: string, default: tiger, description: "Env and image names are {env_prefix}-{module}[-{variant}]"}
+      conda_envs: {type: object, default: {}, description: "Override the env name per module env, e.g. {annotate-r: my-env}"}
+      registry: {type: string, default: "ghcr.io/OWNER", description: "Where GitHub Actions pushes the images"}
+      image_tag: {type: string, default: latest}
+      images: {type: object, default: {}, description: "Override the image per module env, e.g. {annotate-r: /path/to/image.sif}"}
+      bind: {type: array, items: {type: string}, default: [], description: "Extra folders to bind into containers (data, references)"}
+      gpu: {type: boolean, default: false}
+      envmodules: {type: object, default: {}, description: "Environment modules per tool for software conda cannot provide"}
+      r_library:
+        type: [string, "null"]
+        default: null
+        description: "Extra R library put first on .libPaths() in every R script (e.g. a renv library built for the env's R)"
+
+  r_options:
+    type: object
+    default: {}
+    properties:
+      future_globals_gb: {type: number, default: 200, description: "future.globals.maxSize in GB for every R script"}
+
+  # -- DATASETS -----------------------------------------------------------------
+  datasets:
+    type: object
+    minProperties: 1
+    additionalProperties:
+      type: object
+      required: [gex_dir]
+      properties:
+        gex_dir: {type: string, description: "Folder of Cell Ranger filtered_feature_bc_matrix.h5 files, one per sample"}
+        h5_suffix: {type: string, default: "_filtered_feature_bc_matrix.h5", description: "End of every h5 file name; the rest is the h5 name"}
+        sample_regex:
+          type: [string, "null"]
+          default: null
+          description: >
+            Regex applied to the h5 name; its first group is the sample name
+            (sample.name). null keeps the whole h5 name. 22q: '^(.*?)_Ch22'
+        sample_id_remove:
+          type: [string, "null"]
+          default: null
+          description: "Regex removed from the sample name to give the ID matched to the metadata (sample.id). 22q: '_'"
+        tcr_dir:
+          type: [string, "null"]
+          default: null
+          description: "Folder of per-sample V(D)J outputs: <tcr_dir>/<Sample_ID><tcr_suffix>/filtered_contig_annotations.csv"
+        tcr_suffix: {type: string, default: "", description: "Text after the Sample_ID in each TCR folder name"}
+        metadata:
+          type: [object, "null"]
+          default: null
+          description: "Sample metadata. Without it, every h5 file is a sample and Sample_ID = sample.id"
+          properties:
+            main:
+              type: object
+              required: [file, id_column]
+              properties:
+                file: {type: string, description: ".xlsx/.xls, or .csv/.tsv (the clinical sheet)"}
+                sheet: {type: [string, integer], default: 0, description: "Sheet name or index (0 = first)"}
+                id_column: {type: string, description: "Column holding the sample IDs (22q: VCFS.ID)"}
+                id_remove: {type: [string, "null"], default: null, description: "Regex removed from the IDs (22q: '[-_ ]')"}
+                id_digit_prefix: {type: [string, "null"], default: null, description: "Put in front of IDs that start with a digit (22q: C)"}
+            rename:
+              type: [object, "null"]
+              default: null
+              description: "Table of old -> new IDs, applied after the clean-up"
+              properties:
+                file: {type: string}
+                from: {type: string, default: previous}
+                to: {type: string, default: new}
+            supplementary:
+              type: [object, "null"]
+              default: null
+              description: "Extra per-sample table joined on the ID (22q: metadata_group.csv)"
+              properties:
+                file: {type: string}
+                transposed: {type: boolean, default: false, description: "One row of '<ID>_<Group>' values (22q layout)"}
+                split_sep: {type: string, default: "_"}
+                into: {type: array, items: {type: string}, default: [ID, Group]}
+                id_column: {type: string, default: ID, description: "ID column when not transposed"}
+            filter:
+              type: object
+              default: {}
+              description: "Keep only samples whose column has one of these values, e.g. {Include: y}"
+
+  # -- SETUP --------------------------------------------------------------------
+  setup:
+    type: object
+    default: {}
+    properties:
+      stage:
+        type: string
+        enum: [symlink, copy, none]
+        default: symlink
+        description: >
+          How h5 files reach make_seurat: symlink (default) or copy into
+          results/setup/stage_inputs/, or none (read in place). The old
+          pipeline copied them into ~/temp; copies now stay under the output
+          folder (scratch).
+
+  # -- PREPROCESS ---------------------------------------------------------------
+  preprocess:
+    type: object
+    default: {}
+    properties:
+      mt_pattern: {type: string, default: "^MT-", description: "Regex for mitochondrial genes (mouse: ^mt-)"}
+      filter:
+        type: object
+        default: {}
+        properties:
+          nCount_RNA_min: {type: number, default: 800}
+          nFeature_RNA_min: {type: number, default: 500}
+          nFeature_RNA_max: {type: number, default: 4000}
+          percent_mt_max: {type: number, default: 10}
+      cluster_resolution: {type: number, default: 0.8, description: "FindClusters resolution for the per-sample QC clusters"}
+
+  # -- INTEGRATE ----------------------------------------------------------------
+  integrate:
+    type: object
+    default: {}
+    properties:
+      batch_column: {type: string, default: Full_ID, description: "Harmony group.by.vars (one value per sample by default)"}
+      dims: {type: integer, default: 20, description: "Harmony dimensions used for UMAP and neighbours"}
+      resolution: {type: number, default: 0.8, description: "FindClusters resolution after Harmony"}
+      umap_groups:
+        type: array
+        items: {type: string}
+        default: [orig.ident, Group]
+        description: "Metadata columns to colour the after-Harmony UMAPs by (one figure each)"

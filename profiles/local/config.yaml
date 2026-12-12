@@ -1,0 +1,10 @@
+# Run on this machine. The *_jobs resources cap how many memory-hungry jobs
+# run at once.
+cores: 40
+latency-wait: 60
+rerun-incomplete: true
+printshellcmds: true
+
+resources:
+  seurat_jobs: 4
+  merge_jobs: 1

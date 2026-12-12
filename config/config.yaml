@@ -1,140 +1,80 @@
-PROJECT:
-  NAME: project_name
-  VERSION: v0.1
+# ==============================================================================
+# tiger-snake config: every option, with the values of the 22q 5' project.
+# config/config.schema.yaml describes each option and its default.
+# ==============================================================================
 
-# Directory containing all of the samples
-SAMPLES:
-  DATA_DIR: data/gex/
+project:
+  name: 22q_5prime
+  version: V4
+  output_root: output            # outputs go to output/22q_5prime_V4/; on the cluster use e.g.
+                                 # /scr1/users/<username>/tiger-snake/output (home is small and shared)
 
-METADATA:
-  MAIN: input/metadata/sample_metadata.xlsx
-  SUPP: input/metadata/metadata_group.csv
-  RENAME: input/metadata/rename_samples.tsv
-  ADDITIONAL: input/metadata/metadata_to_add.json
+seed: 42
+debug: false                     # true: save each R job's Snakemake object under debug/
 
-ANNOTATION:
-  LABEL_PREFIX: Monaco
-  ADD_CELLTYPES: input/metadata/add_annotation_levels.json
-  SAMPLE_ID: Sample_ID
-  TCR_ANNO_DATA_DIR: data/tcr/
+modules: [setup, preprocess, integrate]
 
-TCR:
-  TCR_SUBSET_INFO: input/metadata/tcr_subset_info.txt
+# -- SOFTWARE -------------------------------------------------------------------
+software:
+  mode: conda                    # conda | conda_yaml | container | none
+  env_prefix: tiger              # envs tiger-preprocess-r, tiger-annotate-r, ...
+  registry: ghcr.io/beigelk      # images for mode: container
+  r_library: null                # leave null: R uses only the conda env/image packages. A library here goes first
+                                 # on .libPaths() and must be built for the env's R (4.4)
 
-ANALYSES:
-  MAIN_ANALYSIS:
-    ALL:
-      SEURAT_OBJ: seurat_main
+r_options:
+  future_globals_gb: 200
 
-      SUBSET_INFO:
-        - col: null
-          criteria: null
-          table: null
-          table_id: null
-          seurat_id: null
-          invert: null
-          leveling: null
+# -- DATASETS -------------------------------------------------------------------
+# One block per folder of Cell Ranger h5 files. The 22q values below reproduce
+# the old prepare_metadata.R: "C_101_Ch22_..._filtered_feature_bc_matrix.h5"
+# -> sample name C_101 -> ID C101, matched to the clinical sheet's VCFS.ID
+# after removing -, _ and spaces and putting C in front of IDs starting with
+# a digit, then the rename table.
+datasets:
+  22q:
+    gex_dir: data/gex/
+    h5_suffix: _filtered_feature_bc_matrix.h5
+    sample_regex: '^(.*?)_Ch22'
+    sample_id_remove: '_'
+    tcr_dir: data/tcr/           # <tcr_dir>/<Sample_ID><tcr_suffix>/filtered_contig_annotations.csv
+    tcr_suffix: ''
+    metadata:
+      main:
+        file: input/metadata/sample_metadata.xlsx
+        sheet: 0
+        id_column: VCFS.ID
+        id_remove: '[-_ ]'
+        id_digit_prefix: C
+      rename:
+        file: input/metadata/rename_samples.tsv
+        from: previous
+        to: new
+      supplementary:
+        file: input/metadata/metadata_group.csv
+        transposed: true         # one row of <ID>_<Group> values
+        split_sep: '_'
+        into: [ID, Group]
+      filter:
+        Include: y
 
-      DIFF_EXP_INFO:
-        - meta_col: ["Condition", "Genotype"]
-          celltype_col: ["Monaco_celltype_level_1", "Monaco_celltype_level_2", "Monaco_celltype_level_3", "Monaco_celltype_level_4"]
-          examine_genes:    
-            - name: cytokines
-              gene_list: input/metadata/cytokines_of_interest.txt
-      
-      PSEUDOBULK_INFO:
-          - sample_col: ['sample.name']
-            meta_col: ['Sex']
-            group_by: ['Genotype']
-            celltype_col: ["Monaco_celltype_level_1", "Monaco_celltype_level_2", "Monaco_celltype_level_3", "Monaco_celltype_level_4"]
+# -- SETUP ----------------------------------------------------------------------
+setup:
+  stage: symlink                 # symlink | copy | none
 
-    TCR:
-      SEURAT_OBJ: seurat_main_tcr
-      
-      SUBSET_INFO:
-        - col: 'cloneSize'
-          criteria: 'NA'
-          table: null
-          table_id: null
-          seurat_id: null
-          invert: TRUE
-          leveling: ["Single (0 < X <= 1)", "Small (1 < X <= 5)", "Medium (5 < X <= 20)", "Large (20 < X <= 100)", "Hyperexpanded (100 < X <= 565)"]
+# -- PREPROCESS -----------------------------------------------------------------
+preprocess:
+  mt_pattern: '^MT-'
+  filter:
+    nCount_RNA_min: 800
+    nFeature_RNA_min: 500
+    nFeature_RNA_max: 4000
+    percent_mt_max: 10
+  cluster_resolution: 0.8
 
-        - col: 'Monaco_celltype_level_1'
-          criteria: ['CD8 T cells', 'CD4 T cells']
-          table: null
-          table_id: null
-          seurat_id: null
-          invert: FALSE
-          leveling: ['CD4 T cells', 'CD8 T cells']
-
-      DIFF_EXP_INFO:
-        - meta_col: "cloneSize"
-          meta_comparison: ["Single (0 < X <= 1)", "Hyperexpanded (100 < X <= 565)"]
-          group_by: ["Condition", "Genotype"]
-          celltype_col: ["Monaco_celltype_level_1", "Monaco_celltype_level_2", "Monaco_celltype_level_3", "Monaco_celltype_level_4"]
-          examine_genes:
-            - name: cytokines
-              gene_list: input/metadata/cytokines_of_interest.txt
-
-      PSEUDOBULK_INFO:
-          - sample_col: ['sample.name']
-            meta_col: ['Sex']
-            group_by: ['Genotype']
-            celltype_col: ["Monaco_celltype_level_1", "Monaco_celltype_level_2", "Monaco_celltype_level_3", "Monaco_celltype_level_4"]
-
-  SUB_ANALYSIS:
-    ALL:
-      SEURAT_OBJ: seurat_sub
-
-      SUBSET_INFO:
-      - col: Use_in_subanalysis
-        criteria: y
-        table: input/samples_for_subanalysis.csv 
-        table_id: Subject_ID
-        seurat_id: Subject_ID
-        invert: FALSE
-        leveling: null
-
-      DIFF_EXP_INFO:
-        - meta_col: ["Condition", "Genotype"]
-          celltype_col: ["Monaco_celltype_level_1", "Monaco_celltype_level_2", "Monaco_celltype_level_3", "Monaco_celltype_level_4"]
-          examine_genes:
-            - name: cytokines
-              gene_list: input/metadata/cytokines_of_interest.txt
-
-      PSEUDOBULK_INFO:
-        - sample_col: ['sample.name']
-          meta_col: ['Sex']
-          group_by: ['Genotype']
-          celltype_col: ["Monaco_celltype_level_1", "Monaco_celltype_level_2", "Monaco_celltype_level_3", "Monaco_celltype_level_4"]
-      
-    TCR:
-      SEURAT_OBJ: seurat_sub_tcr
-      
-      SUBSET_INFO:
-        - col: 'cloneSize'
-          criteria: 'NA'
-          table: null
-          table_id: null
-          seurat_id: null
-          invert: TRUE
-          leveling: ["Single (0 < X <= 1)", "Small (1 < X <= 5)", "Medium (5 < X <= 20)", "Large (20 < X <= 100)", "Hyperexpanded (100 < X <= 565)"]
-          
-        - col: 'Monaco_celltype_level_1'
-          criteria: ['CD8 T cells', 'CD4 T cells', 'Gamma delta T cells']
-          table: null
-          table_id: null
-          seurat_id: null
-          invert: FALSE
-          leveling: ['CD4 T cells', 'CD8 T cells', 'Gamma delta T cells']
-
-      DIFF_EXP_INFO:
-        - meta_col: "cloneSize"
-          meta_comparison: ["Single (0 < X <= 1)", "Hyperexpanded (100 < X <= 565)"]
-          group_by: ["Condition", "Genotype"]
-          celltype_col: ["Monaco_celltype_level_1", "Monaco_celltype_level_2", "Monaco_celltype_level_3", "Monaco_celltype_level_4"]
-          examine_genes:
-            - name: cytokines
-              gene_list: input/metadata/cytokines_of_interest.txt
-    
+# -- INTEGRATE ------------------------------------------------------------------
+integrate:
+  batch_column: Full_ID
+  dims: 20
+  resolution: 0.8
+  umap_groups: [orig.ident, Group]
