@@ -8,8 +8,7 @@
 #   integration (on get_pcs() PCs); Harmony by integrate.batch_column (was
 #   hard-coded Full_ID); UMAP, neighbours and clusters on integrate.dims
 #   Harmony dimensions (was hard-coded 20). One UMAP per column in
-#   integrate.umap_groups (was orig.ident and Group); a column missing from
-#   the metadata is skipped with a warning.
+#   integrate.umap_groups (was orig.ident and Group).
 #
 # Inputs:   snakemake@input$seurat_obj  merged qs2
 # Params:   batch_column, dims, resolution, umap_groups, figure_base
@@ -35,7 +34,7 @@ source(file.path(smk@scriptdir, "..", "..", "..", "lib", "R", "seurat_helpers.R"
 #'
 #' @return A ggplot.
 umap_by <- function(seu, col) {
-  DimPlot(seu, group.by = col, shuffle = TRUE, label = col != "orig.ident") +
+  DimPlot(seu, reduction = "umap", group.by = col, shuffle = TRUE, label = col != "orig.ident") +
     guides(color = guide_legend(override.aes = list(size = 4), ncol = 1))
 }
 
@@ -72,10 +71,7 @@ seu <- seu %>%
   FindClusters(resolution = p$resolution, verbose = FALSE)
 
 for (col in p$umap_groups) {
-  if (!col %in% colnames(seu@meta.data)) {
-    log_message(sprintf("UMAP group column '%s' not in the metadata; skipped", col), "WARN")
-    next
-  }
+  if (!col %in% colnames(seu@meta.data)) stop(sprintf("integrate.umap_groups column '%s' is not in the metadata", col))
   plot_pdf_and_png(umap_by(seu, col), paste0(p$figure_base, "_", col), h = 15, w = 15)
 }
 

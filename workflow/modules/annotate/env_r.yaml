@@ -1,0 +1,20 @@
+# R software for the annotate module: SingleR (celldex references),
+# mapping specs and scRepertoire. Env and image: tiger-annotate-r.
+# R 4.4: scRepertoire 2.2 and the bioconda SingleR/celldex builds need it.
+name: tiger-annotate-r
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - r-base=4.4
+  - r-seurat>=5.1
+  - r-seuratobject
+  - r-qs2
+  - r-tidyverse
+  - r-jsonlite
+  - r-yaml
+  - bioconductor-singler
+  - bioconductor-celldex
+  - bioconductor-singlecellexperiment
+  - bioconductor-screpertoire=2.2

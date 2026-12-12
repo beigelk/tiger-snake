@@ -26,7 +26,7 @@ properties:
   modules:
     type: array
     items: {type: string, enum: [setup, preprocess, integrate, annotate, repertoire, analysis, visualization, custom, report]}
-    default: [setup, preprocess, integrate]
+    default: [setup, preprocess, integrate, annotate]
     description: Modules to run. They always run in pipeline order, and each needs the ones before it (see MODULE_NEEDS in workflow/Snakefile).
 
   software:
@@ -166,3 +166,51 @@ properties:
         items: {type: string}
         default: [orig.ident, Group]
         description: "Metadata columns to colour the after-Harmony UMAPs by (one figure each)"
+
+  # -- ANNOTATE -----------------------------------------------------------------
+  annotate:
+    type: object
+    default: {}
+    properties:
+      singler:
+        type: object
+        default: {}
+        properties:
+          reference:
+            type: string
+            default: MonacoImmuneData
+            description: >
+              celldex dataset name, or a file: SummarizedExperiment (.rds/.qs2)
+              or a CSV of genes x labels. celldex downloads to the pipeline's
+              cache folder the first time (needs internet on that node).
+          label_column: {type: string, default: label.fine}
+          label_prefix: {type: string, default: Monaco, description: "Prefix of the label columns: Monaco_labels, Monaco_celltype_level_1, ..."}
+      celltype_levels:
+        type: [string, object, "null"]
+        default: null
+        description: >
+          Mapping of SingleR labels to coarser levels and their order (the old
+          add_annotation_levels.json): a JSON/YAML file or the mapping itself.
+          See workflow/lib/R/mappings.R.
+      metadata_to_add:
+        type: [string, object, "null"]
+        default: null
+        description: "Mapping that makes sample-level columns from sample-table columns (the old metadata_to_add.json)"
+      tcr:
+        type: object
+        default: {}
+        properties:
+          clone_call: {type: string, default: gene, description: "combineExpression cloneCall (gene, nt, aa, strict)"}
+          proportion: {type: boolean, default: false}
+          clone_size:
+            type: object
+            default: {Single: 1, Small: 5, Medium: 20, Large: 100, Hyperexpanded: 500}
+            description: "Upper bound of each clone-size bin (combineExpression cloneSize)"
+          remove_na: {type: boolean, default: false}
+          remove_multi: {type: boolean, default: false}
+          filter_multi: {type: boolean, default: false}
+      umap_columns:
+        type: array
+        items: {type: string}
+        default: []
+        description: "Columns to draw UMAPs of after annotation (default: <label_prefix>_labels)"

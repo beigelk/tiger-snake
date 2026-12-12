@@ -50,3 +50,19 @@ set-resources:
     cpus_per_task: 16
 
   # -- Added in the restructure ------------------------------------------------
+  singler:
+    mem_mb: 128000
+    runtime: 4:00:00
+    time: 4:00:00
+    cpus_per_task: 4
+
+  tcr_clones:
+    mem_mb: 32000
+    runtime: 1:00:00
+    time: 1:00:00
+
+  annotate_object:
+    mem_mb: 480000
+    runtime: 4:00:00
+    time: 4:00:00
+    cpus_per_task: 4

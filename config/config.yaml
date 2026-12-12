@@ -12,7 +12,7 @@ project:
 seed: 42
 debug: false                     # true: save each R job's Snakemake object under debug/
 
-modules: [setup, preprocess, integrate]
+modules: [setup, preprocess, integrate, annotate]
 
 # -- SOFTWARE -------------------------------------------------------------------
 software:
@@ -78,3 +78,18 @@ integrate:
   dims: 20
   resolution: 0.8
   umap_groups: [orig.ident, Group]
+
+# -- ANNOTATE -------------------------------------------------------------------
+annotate:
+  singler:
+    reference: MonacoImmuneData  # celldex name, or a .rds/.qs2 SummarizedExperiment, or a genes x labels CSV
+    label_column: label.fine
+    label_prefix: Monaco         # Monaco_labels, Monaco_celltype_level_1, ...
+  # The old JSON files work as they are (JSON or YAML; see the annotate README)
+  celltype_levels: input/metadata/add_annotation_levels.json
+  metadata_to_add: input/metadata/metadata_to_add.json
+  tcr:
+    clone_call: gene             # combineExpression cloneCall: gene, nt, aa, strict
+    proportion: false
+    clone_size: {Single: 1, Small: 5, Medium: 20, Large: 100, Hyperexpanded: 500}
+  umap_columns: [Monaco_labels, Monaco_celltype_level_1, Clone_size]

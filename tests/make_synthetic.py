@@ -203,6 +203,24 @@ def config(out):
         "preprocess": {"filter": {"nCount_RNA_min": 100, "nFeature_RNA_min": 50, "nFeature_RNA_max": 2000,
                                   "percent_mt_max": 40}},
         "integrate": {"dims": 10, "umap_groups": ["orig.ident", "Group"]},
+        "annotate": {
+            "singler": {"reference": os.path.join(meta, "singler_reference.csv"), "label_prefix": "Synth"},
+            "celltype_levels": {
+                "celltype": {"original_column": "labels",
+                             "levels": ["CD4 T cells", "CD8 T cells", "NK cells", "B cells", "Monocytes"]},
+                "celltype_level_1": {
+                    "source_column": "celltype",
+                    "rules": {"CD4 T cells": "T cells", "CD8 T cells": "T cells", "NK cells": "NK cells",
+                              "B cells": "B cells", "Monocytes": "Myeloid"},
+                    "levels": ["T cells", "NK cells", "B cells", "Myeloid"]},
+            },
+            "metadata_to_add": {
+                "Psychosis": {"source_column": "Full_Condition",
+                              "rules": {"Control": "No", "CH22": "No", "CH22 + Psychosis": "Yes"},
+                              "levels": ["No", "Yes"]},
+            },
+            "umap_columns": ["Synth_labels", "Synth_celltype_level_1", "Psychosis", "Clone_size"],
+        },
     }
 
 
