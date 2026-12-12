@@ -12,7 +12,7 @@ project:
 seed: 42
 debug: false                     # true: save each R job's Snakemake object under debug/
 
-modules: [setup, preprocess, integrate, annotate, repertoire, analysis, visualization]
+modules: [setup, preprocess, integrate, annotate, repertoire, analysis, visualization, report]   # + custom for your own scripts
 
 # -- SOFTWARE -------------------------------------------------------------------
 software:
@@ -210,3 +210,17 @@ visualization:
   combo: {top_n_pathways: 8, top_n_gene_labels: 30}
   chords: {top_n: 20, directions: [positive, negative], which: raw}
 
+# -- CUSTOM ---------------------------------------------------------------------
+# Your own R scripts (add `custom` to modules); see workflow/modules/custom/README.md
+custom:
+  env_module: visualization
+  scripts: []
+  #  - name: metadata_umaps
+  #    script: workflow/modules/custom/examples/metadata_umaps.R
+  #    params: {columns: [Sex, Race, Ethnicity], celltype_col: Monaco_labels_grouped}
+
+# -- REPORT ---------------------------------------------------------------------
+report:
+  formats: [html, docx, notion]  # notion = plain Word that pastes cleanly into Notion
+  max_table_rows: 40
+  max_figures: 12

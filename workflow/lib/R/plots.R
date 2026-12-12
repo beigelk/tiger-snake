@@ -96,7 +96,7 @@ genelist_dotplot <- function(seu, genes, condition_col, celltype_col, celltypes 
   seu$condition_celltype <- factor(combo, levels = combo_lv[combo_lv %in% combo])
   Idents(seu) <- "condition_celltype"
 
-  dot <- if (requireNamespace("scCustomize", quietly = TRUE)) {
+  dot <- if (requireNamespace("scCustomize", quietly = TRUE) && requireNamespace("ComplexHeatmap", quietly = TRUE)) {
     p <- scCustomize::Clustered_DotPlot(seu, features = genes, group.by = "condition_celltype",
                                         cluster_feature = FALSE, cluster_ident = FALSE, plot_padding = TRUE)
     if (inherits(p, "list")) p[[length(p)]] else p

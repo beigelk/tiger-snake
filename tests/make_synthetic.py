@@ -253,7 +253,11 @@ def config(out):
             },
             "umap_columns": ["Synth_labels", "Synth_celltype_level_1", "Psychosis", "Clone_size"],
         },
-        "modules": ["setup", "preprocess", "integrate", "annotate", "repertoire", "analysis", "visualization"],
+        "modules": ["setup", "preprocess", "integrate", "annotate", "repertoire", "analysis", "visualization",
+                    "custom", "report"],
+        "custom": {"scripts": [{"name": "metadata_umaps",
+                                "script": "workflow/modules/custom/examples/metadata_umaps.R",
+                                "params": {"columns": ["Sex"], "celltype_col": "Synth_labels"}}]},
         "repertoire": {
             "condition_col": "Group", "condition_levels": ["Control", "CH22", "SCZ"], "sample_col": "Sample_ID",
             "cell_filter": [{"col": "Synth_celltype_level_1", "criteria": ["T cells"]}],

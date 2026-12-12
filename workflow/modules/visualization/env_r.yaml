@@ -21,6 +21,7 @@ dependencies:
   - r-pheatmap
   - r-circlize
   - r-sccustomize
+  - bioconductor-complexheatmap   # Clustered_DotPlot needs it
   - r-openxlsx
   - r-msigdbr
   - bioconductor-fgsea

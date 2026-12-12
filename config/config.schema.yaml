@@ -26,7 +26,7 @@ properties:
   modules:
     type: array
     items: {type: string, enum: [setup, preprocess, integrate, annotate, repertoire, analysis, visualization, custom, report]}
-    default: [setup, preprocess, integrate, annotate, repertoire, analysis, visualization]
+    default: [setup, preprocess, integrate, annotate, repertoire, analysis, visualization, report]
     description: Modules to run. They always run in pipeline order, and each needs the ones before it (see MODULE_NEEDS in workflow/Snakefile).
 
   software:
@@ -466,3 +466,42 @@ properties:
           height: {type: number, default: 10}
           width: {type: number, default: 10}
 
+  # -- CUSTOM -----------------------------------------------------------------
+  custom:
+    type: object
+    default: {}
+    description: Your own R scripts, run by the custom module (see its README)
+    properties:
+      env_module:
+        type: string
+        enum: [preprocess, integrate, annotate, repertoire, analysis, visualization]
+        default: visualization
+        description: "Module whose R env (or image) the scripts run in"
+      scripts:
+        type: array
+        default: []
+        items:
+          type: object
+          required: [name, script]
+          additionalProperties: false
+          properties:
+            name: {type: string, pattern: "^[A-Za-z0-9_.-]+$", description: "Job and output folder name"}
+            script: {type: string, description: "R script path (relative to the run folder or absolute)"}
+            analysis: {type: [string, "null"], default: null, description: "Analysis id whose object the script gets (default: the annotated object)"}
+            params: {type: object, default: {}, description: "Passed to the script as `params`"}
+
+  # -- REPORT -----------------------------------------------------------------
+  report:
+    type: object
+    default: {}
+    properties:
+      formats:
+        type: array
+        items: {type: string, enum: [html, docx, notion]}
+        default: [html, docx, notion]
+      title: {type: [string, "null"], default: null, description: "Report title; default the project name and version"}
+      max_table_rows: {type: integer, default: 40, description: "Rows shown per table (full tables stay in results/)"}
+      de_padj: {type: number, default: 0.05, description: "Adjusted p-value for the DE gene counts"}
+      de_log2fc: {type: number, default: 0.25, description: "|log2FC| for the DE gene counts"}
+      top_pathways: {type: integer, default: 10, description: "Pathways shown per fgsea job"}
+      max_figures: {type: integer, default: 12, description: "Figures shown per folder (the rest stay in results/)"}
