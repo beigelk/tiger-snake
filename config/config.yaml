@@ -12,7 +12,7 @@ project:
 seed: 42
 debug: false                     # true: save each R job's Snakemake object under debug/
 
-modules: [setup, preprocess, integrate, annotate, analysis, visualization]
+modules: [setup, preprocess, integrate, annotate, repertoire, analysis, visualization]
 
 # -- SOFTWARE -------------------------------------------------------------------
 software:
@@ -94,6 +94,29 @@ annotate:
     clone_size: {Single: 1, Small: 5, Medium: 20, Large: 100, Hyperexpanded: 500}
   umap_columns: [Monaco_labels, Monaco_celltype_level_1, Clone_size]
 
+# -- REPERTOIRE -----------------------------------------------------------------
+# TCR cells of the annotated object (see workflow/modules/repertoire/README.md)
+repertoire:
+  condition_col: Full_Condition
+  condition_levels: [Control, CH22, CH22 + Psychosis]
+  sample_col: Full_ID
+  chain: TRB
+  cell_filter: []                # e.g. [{col: Monaco_celltype_level_1, criteria: [T cells]}]
+  trex:
+    enabled: true                # runTrex needs TensorFlow (in the repertoire env)
+    chains: TRB
+    encoder_model: VAE
+    encoder_input: KF
+    congafy: true
+    downsample: null             # cells per condition; the old script tried 1000, 10000, 50000
+  epitope:
+    edit_dist: [0, 1, 2]
+    single_species_only: true
+    species_of_interest: [EBV, CMV, SARS-CoV-2, InfluenzaA, Systemic lupus erythematosus, SelfAg]
+  overlap:
+    clone_calls: [strict, nt, aa]
+    methods: [overlap, morisita, jaccard, cosine, raw]
+
 # -- ANALYSIS -------------------------------------------------------------------
 analysis:
   de: {assay: RNA, filter_log2fc: 0.25, filter_padj: 0.05, volcano_top_n_labels: 10, write_xlsx: true}
@@ -162,6 +185,19 @@ analyses:
           celltype_col: [Monaco_celltype_level_1, Monaco_celltype_level_2, Monaco_celltype_level_3, Monaco_celltype_level_4]
       pseudobulk_info:
         - {sample_col: [sample.name], meta_col: [Sex], group_by: [Genotype], celltype_col: [Monaco_celltype_level_1, Monaco_celltype_level_2, Monaco_celltype_level_3, Monaco_celltype_level_4]}
+  # Self-Ag vs CMV cells in Large + Hyperexpanded clones (additional_manuscript_materials.R).
+  # Starts from the repertoire module's epitope object (edit distance 2).
+  EPITOPE_ANALYSIS:
+    ALL:
+      seurat_obj: epitope_editdist2
+      subset_info:
+        - {col: Clone_size, criteria: [Large, Hyperexpanded]}
+      diff_exp_info:
+        - meta_col: TRB_Epitope.species
+          meta_comparison: [CMV, SelfAg]
+          celltype_col: [Monaco_celltype_level_1]
+          examine_genes:
+            - {name: cytokines, gene_list: input/metadata/cytokines_of_interest.txt}
 
 # -- VISUALIZATION --------------------------------------------------------------
 visualization:
@@ -173,3 +209,4 @@ visualization:
   heatmap: {top_n: 10, padj: 0.05}
   combo: {top_n_pathways: 8, top_n_gene_labels: 30}
   chords: {top_n: 20, directions: [positive, negative], which: raw}
+

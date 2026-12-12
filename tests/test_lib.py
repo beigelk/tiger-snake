@@ -81,7 +81,8 @@ def test_analyses_units_and_ids(synthetic):
     from tiger_snake.analyses import Analyses
 
     an = Analyses(synthetic, _Paths())
-    assert an.ids() == ["MAIN_ALL", "MAIN_TCR"]
+    assert an.ids() == ["MAIN_ALL", "MAIN_TCR", "EPI_ALL"]
+    assert an.source_object("EPI_ALL", "x").endswith("epitope_annotate/editdist1/objects/epitope_seurat.qs2")
     assert an.objects["MAIN_TCR"]["source"] == "MAIN_ALL"
     assert an.objects["MAIN_ALL"]["subset_info"] == []  # {col: null} is no rule
     sc = an.unit("sc", "MAIN_TCR", "Clone_size__Synth_labels__by_Group")
@@ -97,3 +98,16 @@ def test_analyses_need_all():
 
     with pytest.raises(ValueError, match="no ALL entry"):
         Analyses({"analyses": {"A": {"TCR": {}}}}, _Paths())
+
+
+def test_analyses_can_start_from_epitope_object():
+    from tiger_snake.analyses import Analyses
+
+    cfg = {"modules": ["repertoire"], "analyses": {"EPI": {"ALL": {"seurat_obj": "epitope_editdist2"}, "TCR": {}}}}
+    an = Analyses(cfg, _Paths())
+    assert an.source_object("EPI_ALL", "annotated.qs2").endswith("epitope_annotate/editdist2/objects/epitope_seurat.qs2")
+    assert an.source_object("EPI_TCR", "annotated.qs2") == an.object_path("EPI_ALL")
+    with pytest.raises(ValueError, match="needs the repertoire module"):
+        Analyses({"modules": [], "analyses": {"EPI": {"ALL": {"seurat_obj": "epitope_editdist2"}}}}, _Paths())
+    with pytest.raises(ValueError, match="is not"):
+        Analyses(cfg | {"analyses": {"EPI": {"ALL": {"seurat_obj": "seurat_main"}}}}, _Paths())

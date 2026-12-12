@@ -67,6 +67,43 @@ set-resources:
     time: 4:00:00
     cpus_per_task: 4
 
+  # repertoire: the rules that read the annotated object need its size in memory
+  clone_size_plots:
+    mem_mb: 240000
+    runtime: 2:00:00
+    time: 2:00:00
+
+  trex_embedding:
+    mem_mb: 240000
+    runtime: 12:00:00
+    time: 12:00:00
+    cpus_per_task: 4
+
+  epitope_annotate:
+    mem_mb: 240000
+    runtime: 4:00:00
+    time: 4:00:00
+
+  epitope_tables:
+    mem_mb: 64000
+    runtime: 1:00:00
+    time: 1:00:00
+
+  clonotype_overlap:
+    mem_mb: 240000
+    runtime: 4:00:00
+    time: 4:00:00
+
+  epitope_overlap:
+    mem_mb: 64000
+    runtime: 2:00:00
+    time: 2:00:00
+
+  epitope_figures:
+    mem_mb: 64000
+    runtime: 1:00:00
+    time: 1:00:00
+
   subset_object:
     mem_mb: 240000
     runtime: 2:00:00

@@ -51,6 +51,18 @@ def _unique(units):
     return units
 
 
+def _start_object(name, otype, value, config):
+    """Edit distance of an ALL entry's ``seurat_obj: epitope_editdist<N>``, or None (annotated object)."""
+    if value in (None, "", "annotated") or otype != "ALL":
+        return None
+    m = re.fullmatch(r"epitope_editdist(\d+)", str(value))
+    if not m:
+        raise ValueError(f"analyses.{name}.ALL.seurat_obj: '{value}' is not 'annotated' or 'epitope_editdist<N>'")
+    if "repertoire" not in (config.get("modules") or []):
+        raise ValueError(f"analyses.{name}.ALL.seurat_obj: {value} needs the repertoire module in `modules`")
+    return int(m.group(1))
+
+
 class Analyses:
     """Every analysis object and the jobs to run on it.
 
@@ -74,6 +86,7 @@ class Analyses:
                     "name": name,
                     "type": otype,
                     "source": None if otype == "ALL" else f"{name}_ALL",
+                    "start": _start_object(name, otype, spec.get("seurat_obj"), config),
                     "subset_info": [s for s in _as_list(spec.get("subset_info")) if s and s.get("col")],
                 }
                 self._build_units(aid, spec)
@@ -174,9 +187,19 @@ class Analyses:
         return self.P.result("analysis", "subset_object", aid, "objects", f"{aid}__Seurat.qs2")
 
     def source_object(self, aid, annotated):
-        """What ``subset_object`` starts from: the annotated object for ALL, else this analysis' ALL object."""
-        src = self.objects[aid]["source"]
-        return annotated if src is None else self.object_path(src)
+        """What ``subset_object`` starts from.
+
+        ALL: the annotated object, or with ``seurat_obj: epitope_editdist<N>``
+        the repertoire module's epitope object at that edit distance (TCR
+        cells with <chain>_Epitope.* columns). Other types: the analysis' ALL
+        object.
+        """
+        o = self.objects[aid]
+        if o["source"] is not None:
+            return self.object_path(o["source"])
+        if o["start"] is None:
+            return annotated
+        return self.P.result("repertoire", "epitope_annotate", f"editdist{o['start']}", "objects", "epitope_seurat.qs2")
 
     def unit(self, kind, aid, uid):
         """One unit by kind, analysis id and unit id."""

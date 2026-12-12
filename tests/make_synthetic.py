@@ -118,8 +118,21 @@ def write_h5(path, counts, genes, barcodes):
         ft.create_dataset("_all_tag_keys", data=np.array(["genome"], dtype="S"))
 
 
+# Public TRB CDR3s with one epitope species in Trex.database (McPAS/VDJdb), so
+# the epitope rules find matches: CMV, EBV, influenza A, SARS-CoV-2 (3 each)
+EPITOPE_TRB = ["CASSWTGTDYGYTF", "CASSEGNVAPGELF", "CASSSTGLPYGYTF", "CASSEKARGNEQFF",
+               "CASSSGDQNQPQHF", "CASSRTGSTYEQYF", "CASSMSAMGTEAFF", "CASSAELNTYEQYF",
+               "CASSQGEGVAEQFF", "CASSQDLFTGGYTF", "CASSTTGSTDTQYF", "CASSIPTSSYEQYF"]
+CONDITIONS = ["Control", "CH22", "CH22 + Psychosis"]
+
+
 def write_contigs(path, rng, barcodes, types, condition, shared):
-    """filtered_contig_annotations.csv: TRA and TRB chains for most T cells."""
+    """filtered_contig_annotations.csv: TRA and TRB chains for most T cells.
+
+    Clones 3-8 of each sample get a public TRB CDR3 from EPITOPE_TRB (which
+    ones depends on the condition); clone 9 gets a one-residue variant of
+    one, which only matches at edit distance 1 or more.
+    """
     aa = list("ACDEFGHIKLMNPQRSTVWY")
     cols = ["barcode", "is_cell", "contig_id", "high_confidence", "length", "chain", "v_gene", "d_gene",
             "j_gene", "c_gene", "full_length", "productive", "cdr3", "cdr3_nt", "reads", "umis",
@@ -142,6 +155,10 @@ def write_contigs(path, rng, barcodes, types, condition, shared):
             else:
                 cdr3a = "CA" + "".join(rng.choice(aa, 9)) + "F"
                 cdr3b = "CAS" + "".join(rng.choice(aa, 9)) + "F"
+            if 2 <= k < 8:
+                cdr3b = EPITOPE_TRB[(k + 3 * CONDITIONS.index(condition)) % len(EPITOPE_TRB)]
+            elif k == 8:
+                cdr3b = EPITOPE_TRB[CONDITIONS.index(condition)][:-2] + "SF"
             nts = ["".join(rng.choice(list("ACGT"), len(c) * 3)) for c in (cdr3a, cdr3b)]
             for b in cells:
                 for chain, cdr3, nt, v, j, c in (("TRA", cdr3a, nts[0], f"TRAV{k % 20 + 1}", "TRAJ1", "TRAC"),
@@ -236,6 +253,14 @@ def config(out):
             },
             "umap_columns": ["Synth_labels", "Synth_celltype_level_1", "Psychosis", "Clone_size"],
         },
+        "modules": ["setup", "preprocess", "integrate", "annotate", "repertoire", "analysis", "visualization"],
+        "repertoire": {
+            "condition_col": "Group", "condition_levels": ["Control", "CH22", "SCZ"], "sample_col": "Sample_ID",
+            "cell_filter": [{"col": "Synth_celltype_level_1", "criteria": ["T cells"]}],
+            "trex": {"enabled": True, "downsample": 150},
+            "epitope": {"edit_dist": [0, 1], "species_of_interest": ["CMV", "EBV", "InfluenzaA", "SARS-CoV-2"]},
+            "overlap": {"clone_calls": ["strict", "aa"], "methods": ["overlap", "raw"]},
+        },
         "analysis": {
             "de": {"write_xlsx": False},
             "fgsea": {"collections": {"synthetic": {"gmt": os.path.join(meta, "gene_sets.gmt")}}, "min_size": 5},
@@ -270,7 +295,14 @@ def config(out):
                                          "min_donors": 2, "min_cells": 3}],
                     "fgsea_info": [{"collections": ["synthetic"], "on": ["clone_size"]}],
                 },
-            }
+            },
+            "EPI": {
+                "ALL": {
+                    "seurat_obj": "epitope_editdist1",
+                    "diff_exp_info": [{"meta_col": "TRB_Epitope.species", "meta_comparison": ["CMV", "InfluenzaA"],
+                                       "celltype_col": ["Synth_celltype_level_1"]}],
+                },
+            },
         },
     }
 

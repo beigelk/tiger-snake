@@ -1,0 +1,30 @@
+# R software for the repertoire module: scRepertoire, Trex (installed from
+# GitHub by env_r.post.R) and TensorFlow for runTrex. Env and image:
+# tiger-repertoire-r. R 4.4 to match scRepertoire 2.2 in the annotate env.
+name: tiger-repertoire-r
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - r-base=4.4
+  - r-seurat>=5.1
+  - r-seuratobject
+  - r-qs2>=0.2
+  - r-stringfish>=0.19         # older builds clash with the TBB that tensorflow brings
+  - r-tidyverse
+  - r-ggrepel
+  - r-patchwork
+  - r-remotes
+  - r-stringdist
+  - r-matrixstats
+  - r-reticulate
+  - r-keras
+  - r-tensorflow
+  - python=3.11
+  - tensorflow>=2.16,<2.19
+  - h5py                       # keras loads the Trex models from HDF5
+  - tf-keras                   # Keras 2 API for R keras / Trex on TensorFlow >= 2.16
+  - bioconductor-screpertoire=2.2
+  - bioconductor-singlecellexperiment
+  - bioconductor-summarizedexperiment

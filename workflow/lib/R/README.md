@@ -23,6 +23,7 @@ uses (tidyverse, ggrepel, ...).
 | `subset.R` | `subset_seurat()` and its filters (analysis subset_info) | `utils_seurat.R` (dev-kb) |
 | `composition.R` | `composition_test()` (PERMANOVA, sccomp), `run_propeller()` | `analysis/cell_type_compositon.R`, `make_proportion_plots.R` |
 | `clusterprofiler.R` | `RunClusterProfilerORA()`, `RunClusterProfilerGSEA()` | `dev/bcells_clusters_profiler.R` |
+| `repertoire.R` | TCR cell selection, clone-size bars, Trex database filter, epitope tables, overlap and shared-sequence helpers | `tcr_plots.R`, `trex_analysis.R`, `annotate_epitopes.R`, `get_*_overlap.R`, `get_epitope_tables.R`, `more_figures.R` |
 | `coupling.R` | `celltype_coupling()` | `dev/celltype_correlation.R` (`tfh_bcell_coupling()`) |
 
 The old copies of these functions in `dev/bcells*.R` and the `CFG` list

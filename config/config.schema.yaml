@@ -26,7 +26,7 @@ properties:
   modules:
     type: array
     items: {type: string, enum: [setup, preprocess, integrate, annotate, repertoire, analysis, visualization, custom, report]}
-    default: [setup, preprocess, integrate, annotate, analysis, visualization]
+    default: [setup, preprocess, integrate, annotate, repertoire, analysis, visualization]
     description: Modules to run. They always run in pipeline order, and each needs the ones before it (see MODULE_NEEDS in workflow/Snakefile).
 
   software:
@@ -215,6 +215,90 @@ properties:
         default: []
         description: "Columns to draw UMAPs of after annotation (default: <label_prefix>_labels)"
 
+  # -- REPERTOIRE -------------------------------------------------------------
+  repertoire:
+    type: object
+    default: {}
+    description: >
+      TCR repertoire and epitope rules on the annotated object's cells that
+      have a clonotype (needs TCR contigs for at least one sample).
+    properties:
+      condition_col: {type: string, default: Full_Condition, description: "Groups compared and split by (was hard-coded Full_Condition)"}
+      condition_levels: {type: [array, "null"], default: null, description: "Order of the conditions (default: the column's factor levels, else sorted)"}
+      sample_col: {type: string, default: Sample_ID, description: "Sample column (the old scripts used Full_ID)"}
+      clone_size_col: {type: string, default: cloneSize, description: "combineExpression clone-size bins"}
+      chain: {type: string, enum: [TRA, TRB, both], default: TRB, description: "Chain for clonalHomeostasis, clonalOverlap and the epitope lookup"}
+      cell_filter:
+        type: array
+        default: []
+        description: >
+          Extra filters on the TCR cells, applied in order: {col, criteria,
+          invert}, as in analyses subset_info ("NA" matches missing values).
+          E.g. keep T cells only: {col: Monaco_celltype_level_1, criteria: [T cells]}.
+        items:
+          type: object
+          required: [col, criteria]
+          properties:
+            col: {type: string}
+            criteria: {}
+            invert: {type: boolean, default: false}
+      clone_size_plots:
+        type: object
+        default: {}
+        properties:
+          homeostasis_clone_call: {type: string, default: gene, description: "clonalHomeostasis cloneCall"}
+          height: {type: number, default: 6}
+          width: {type: number, default: 10}
+      trex:
+        type: object
+        default: {}
+        description: >
+          Trex embedding (runTrex, needs TensorFlow). Off by default: it is
+          slow on large data and was never part of the automated runs.
+        properties:
+          enabled: {type: boolean, default: false}
+          chains: {type: string, enum: [TRA, TRB, both], default: TRB}
+          encoder_model: {type: string, default: VAE, description: "runTrex encoder.model (VAE or AE)"}
+          encoder_input: {type: string, default: KF, description: "runTrex encoder.input (KF, AF, OHE, ...)"}
+          congafy: {type: boolean, default: true, description: "Run on one representative cell per clone (CoNGAfy), as trex_analysis.R did"}
+          congafy_method: {type: string, enum: [dist, mean], default: dist}
+          max_cdr3_length: {type: integer, default: 60, description: "Trex models take CTaa strings up to this length; longer ones are dropped"}
+          downsample: {type: [integer, "null"], default: null, description: "Cells per condition passed to runTrex (null = all; the old script tried 1000 to 50000)"}
+          dims: {type: integer, default: 20, description: "Trex dimensions used for neighbours and UMAP"}
+          cluster_algorithm: {type: integer, default: 3, description: "FindClusters algorithm"}
+          edit_dist: {type: integer, default: 2, description: "annotateDB edit distance for the epitope colours of the Trex UMAP"}
+          python: {type: [string, "null"], default: null, description: "Python with TensorFlow for reticulate (default: the env's own python)"}
+          height: {type: number, default: 8}
+          width: {type: number, default: 10}
+      epitope:
+        type: object
+        default: {}
+        properties:
+          edit_dist:
+            type: array
+            items: {type: integer, minimum: 0}
+            default: [0, 1, 2]
+            description: "annotateDB edit distances; each one gets its own epitope_* outputs ({edit_dist} wildcard)"
+          single_species_only: {type: boolean, default: true, description: "Drop Trex.database entries that list several species (as annotate_epitopes.R did)"}
+          species_of_interest:
+            type: array
+            items: {type: string}
+            default: []
+            description: "Species kept in the epitope figures (default all), e.g. [EBV, CMV, SARS-CoV-2, InfluenzaA, Systemic lupus erythematosus, SelfAg]"
+          height: {type: number, default: 6}
+          width: {type: number, default: 12}
+      overlap:
+        type: object
+        default: {}
+        properties:
+          clone_calls: {type: array, items: {type: string}, default: [strict, nt, aa]}
+          methods:
+            type: array
+            items: {type: string, enum: [overlap, morisita, jaccard, cosine, raw]}
+            default: [overlap, morisita, jaccard, cosine, raw]
+          height: {type: number, default: 8}
+          width: {type: number, default: 8}
+
   # -- ANALYSIS ---------------------------------------------------------------
   analysis:
     type: object
@@ -295,7 +379,13 @@ properties:
       additionalProperties:
         type: [object, "null"]
         properties:
-          seurat_obj: {type: [string, "null"], description: "Kept from the earlier config; not used"}
+          seurat_obj:
+            type: [string, "null"]
+            description: >
+              ALL only: the object the analysis starts from. null or
+              "annotated" = the annotated object; "epitope_editdist<N>" = the
+              repertoire module's epitope object at edit distance N (TCR cells
+              with TRB_Epitope.* columns), e.g. for DE between epitope species.
           subset_info: {type: [array, "null"]}
           diff_exp_info: {type: [array, "null"]}
           pseudobulk_info: {type: [array, "null"]}
@@ -375,3 +465,4 @@ properties:
           which: {type: string, enum: [raw, filtered], default: raw}
           height: {type: number, default: 10}
           width: {type: number, default: 10}
+
