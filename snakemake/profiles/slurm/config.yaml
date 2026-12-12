@@ -1,0 +1,99 @@
+executor: slurm
+jobs: 100
+latency-wait: 60
+rerun-incomplete: true
+printshellcmds: true
+
+resources:
+  cellranger_jobs: 10
+  soupx_jobs: 24
+  doubletfinder_jobs: 24
+  dsb_jobs: 24
+  construct_jobs: 24
+  merge_jobs: 1
+
+default-resources:
+  slurm_account: "hpcusers"
+  slurm_partition: "defq"
+  mem_mb: 8000
+  runtime: 60
+  ntasks: 1
+  cpus_per_task: 1
+
+set-threads:
+  cellranger_multi: 16
+  construct: 16
+  merge: 34
+  cluster: 32
+
+set-resources:
+  make_seurat:
+    mem_mb: 64000
+    runtime: 1:00:00
+    time: 1:00:00
+    cpus_per_task: 2
+
+  filter_and_process:
+    mem_mb: 64000
+    runtime: 4:00:00
+    time: 4:00:00
+    cpus_per_task: 2
+
+  dsb:
+    mem_mb: 30000
+    runtime: 2:00:00
+    time: 2:00:00
+    cpus_per_task: 2
+    dsb_jobs: 1
+
+  construct:
+    mem_mb: 64000
+    runtime: 4:00:00
+    time: 4:00:00
+    cpus_per_task: 16
+    construct_jobs: 1
+
+  merge_seurat:
+    mem_mb: 480000
+    runtime: 8:00:00
+    time: 8:00:00
+    cpus_per_task: 16
+    merge_jobs: 1
+
+  harmonize_seurat:
+    mem_mb: 480000
+    runtime: 8:00:00
+    time: 8:00:00
+    cpus_per_task: 16
+    
+  # metadata:
+  #   mem_mb: 200000
+  #   runtime: 2:00:00
+  #   time: 2:00:00
+  #   cpus_per_task: 2
+
+  # cluster:
+  #   mem_mb: 200000
+  #   runtime: 2:00:00
+  #   time: 2:00:00
+  #   cpus_per_task: 4
+
+  # subset:
+  #   mem_mb: 100000
+  #   runtime: 2:00:00
+  #   time: 2:00:00
+  #   cpus_per_task: 4
+
+  # compile:
+  #   mem_mb: 200000
+  #   runtime: 2:00:00
+  #   time: 2:00:00
+  #   cpus_per_task: 4
+  
+  # findallmarkers:
+  #   mem_mb: "attempt * 100000"
+  #   runtime: "attempt * 120"
+  #   time: "attempt * 60"
+  #   cpus_per_task: 2
+  #   retries: 3
+    

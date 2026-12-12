@@ -8,6 +8,13 @@
 ##################################################
 ##################################################
 
+set -euo pipefail
+
+# ───────────────────────────────────────────────
+# Start conda env with snakemake
+# ───────────────────────────────────────────────
+source snakemake/envs/conda.sh
+
 # ───────────────────────────────────────────────
 # Logging helper
 # ───────────────────────────────────────────────
@@ -120,8 +127,8 @@ if ! yq -e '.' "$config" >/dev/null 2>&1; then
     exit 1
 fi
 
-project_name=$(yq -r '.project.name // empty' "$config" | xargs)
-project_version=$(yq -r '.project.version // "0.1.0"' "$config" | xargs)
+project_name=$(yq -r '.project_info.name // empty' "$config" | xargs)
+project_version=$(yq -r '.project_info.version // "0.1.0"' "$config" | xargs)
 
 if [[ -z "$project_name" ]]; then
     log "ERROR" "'project_name' not found or is empty in $config"

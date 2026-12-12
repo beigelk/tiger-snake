@@ -1,456 +1,184 @@
-# GET NUMBER OF PCs TO USE (for FindNeighbors())
+###############################################################################
+# File:           utils_seurat.R
+# Purpose:        Utility/helper functions for common Seurat-based tasks across Nextflow R scripts
+#
+# Description:
+#   This file defines general-purpose functions used by multiple pipeline steps in Seurat,
+#   such as filtering, dim reduction. differential expression, etc.
+#
+# Usage:
+#   Include this file in R scripts via:
+#       source(file.path(Sys.getenv("SCRIPT_DIR", "."), "utils_seurat.R"))
+#
+# Notes:
+#   - Do not run this R file directly.
+#   - Keep functions general and side-effect-free if possible.
+#   - If adding new functions, document inline.
+###############################################################################
+
 # ------------------------------------------------------------------------------
-# More quantitative way of determining PCs (vs looking at elbow plot)
-# https://github.com/hbctraining/scRNA-seq_online/blob/master/lessons/elbow_plot_metric.md
-get_pcs = function(
-  seurat.obj
-) {
-  
-  # Determine percent of variation associated with each PC
-  pct = seurat.obj[["pca"]]@stdev / sum(seurat.obj[["pca"]]@stdev) * 100
-  
-  # Calculate cumulative percents for each PC
-  cumu = cumsum(pct)
-  
-  # Determine which PC exhibits cumulative percent
-  # greater than 90% and % variation associated with the PC as less than 5
-  co1 = which(cumu > 90 & pct < 5)[1]
-  
-  # Determine the difference between variation of PC and subsequent PC
-  co2 = sort(
-    which((pct[1:length(pct) - 1] - pct[2:length(pct)]) > 0.1),
-    decreasing = TRUE
-  )[1] + 1
-  
-  # Minimum of the two calculation
-  pcs = min(co1, co2)
-  
-  return(pcs)
-  
-}
+# Dimensionality reduction
 # ------------------------------------------------------------------------------
 
-
-#' Filter metadata for IDs matching criteria
+#' Estimate the number of principal components (PCs) to retain
 #'
-#' This function filters a metadata data frame to extract unique IDs based on a
-#' specified column and criteria. Supports single or multiple criteria, NA values,
-#' and optional inversion (to exclude matches).
+#' Determines an appropriate number of PCs for downstream analysis (e.g.
+#' \code{FindNeighbors}) using a heuristic based on explained variance.
+#' Combines two criteria:
+#' \itemize{
+#'   \item Cumulative variance > 90\% and individual PC contribution < 5\%.
+#'   \item Elbow-like drop based on successive variance differences.
+#' }
 #'
-#' @param meta Data frame containing metadata (e.g., Seurat metadata or external table).
-#' @param col Character. The column name to filter on.
-#' @param criteria Vector. The value(s) to filter by. Can include NA.
-#' @param invert Logical. If TRUE, rows matching criteria are excluded. Default FALSE.
+#' @param seurat.obj Seurat object containing a computed PCA reduction.
 #'
-#' @return Character vector of unique IDs from \code{id.col} that match the criteria.
+#' @return Integer. Estimated number of PCs to retain.
 #'
 #' @examples
 #' \dontrun{
-#' # Keep cells with "T_cell" or "B_cell" in metadata
-#' ids <- filter_meta(seu@meta.data, col = "cell_type", criteria = c("T_cell", "B_cell"))
-#'
-#' # Exclude cells with NA
-#' ids <- filter_meta(seu@meta.data, col = "cell_type", criteria = NA, invert = TRUE)
+#' pcs <- get_pcs(seu)
 #' }
-filter_meta <- function(
-    meta,
-    col,
-    criteria,
-    invert = FALSE
-) {
-    # safety checks
-    if (!col %in% colnames(meta)) stop(sprintf("Column %s not found in metadata!", col))
+get_pcs <- function(seurat.obj) {
 
-    # Separate NA and non-NA values
-    has_na <- any(is.na(criteria))
-    non_na <- as.vector(criteria[!is.na(criteria)])
+    pct  <- seurat.obj[["pca"]]@stdev / sum(seurat.obj[["pca"]]@stdev) * 100
+    cumu <- cumsum(pct)
 
-    # colvals <- as.character(meta[[col]])
+    co1 <- which(cumu > 90 & pct < 5)[1]
 
-    ids.to.keep <- meta %>%
-        dplyr::filter(
-            if (invert) {
-                expr <- rep(TRUE, nrow(meta))
-                if (length(non_na) > 0) expr <- expr & !(.data[[col]] %in% non_na)
-                if (has_na) expr <- expr & !is.na(.data[[col]])
-                expr
-            } else {
-                expr <- rep(FALSE, nrow(meta))
-                if (length(non_na) > 0) expr <- expr | (.data[[col]] %in% non_na)
-                if (has_na) expr <- expr | is.na(.data[[col]])
-                expr
-            }
-        ) %>%
-        dplyr::pull(.data[[col]]) %>%
-        unique() %>%
-        as.character()
+    co2 <- sort(
+        which((pct[1:length(pct) - 1] - pct[2:length(pct)]) > 0.1),
+        decreasing = TRUE
+    )[1] + 1
 
-    return(ids.to.keep)
+    pcs <- min(co1, co2)
+
+    return(pcs)
 }
 
+# ------------------------------------------------------------------------------
+# Seurat preprocessing
+# ------------------------------------------------------------------------------
 
-#' Filter IDs from an external table for subsetting Seurat
+#' Process and optionally filter a Seurat object
 #'
-#' This function filters an external table to get a vector of IDs for subsetting a Seurat object.
-#' It ensures that only IDs present in the Seurat object are returned.
+#' Applies mitochondrial percentage calculation, optional filtering, and
+#' standard preprocessing steps including normalization, feature selection,
+#' scaling, PCA, clustering, and UMAP embedding.
 #'
-#' @param tbl Data frame. External table with metadata.
-#' @param subset.col Character. Column in the table to filter on.
-#' @param subset.criteria Vector. Value(s) to filter by. Can include NA.
-#' @param table.id Character. Column in the table containing IDs.
-#' @param seu.obj Seurat object. Used to intersect IDs with Seurat metadata.
-#' @param seurat.id Character. Column in Seurat metadata for IDs.
-#' @param invert Logical. If TRUE, matching rows are excluded. Default FALSE.
+#' @param seurat.obj Seurat object.
+#' @param nCount.RNA.val Numeric threshold for minimum counts.
+#' @param nFeature.RNA.min Numeric minimum feature threshold.
+#' @param nFeature.RNA.max Numeric maximum feature threshold.
+#' @param percent.mt.val Numeric mitochondrial percentage threshold.
 #'
-#' @return Character vector of unique IDs present in both table and Seurat object.
-#'
-#' @examples
-#' \dontrun{
-#' tbl <- read.csv("metadata.csv")
-#' ids <- filter_table_ids(tbl, subset.col = "cell_type", subset.criteria = c("T_cell", "B_cell"),
-#'                         table.id = "cell_id", seu.obj = seu, seurat.id = "cell_id")
-#' }
-filter_table_ids <- function(
-    tbl,
-    subset.col,
-    subset.criteria,
-    table.id,
-    seu.obj,
-    seurat.id,
-    invert = FALSE
+#' @return Processed Seurat object.
+process_seurat <- function(
+    seurat.obj,
+    nCount.RNA.val,
+    nFeature.RNA.min,
+    nFeature.RNA.max,
+    percent.mt.val
 ) {
-    # trim column names
-    colnames(tbl) <- trimws(colnames(tbl))
-    
-    # safety checks
-    if (!subset.col %in% colnames(tbl)) stop(sprintf("Column %s not found in table!", subset.col))
-    if (!table.id %in% colnames(tbl)) stop(sprintf("Column %s not found in table!", table.id))
-    
-    # filter out NA in table.id
-    tbl <- tbl %>% dplyr::filter(!is.na(.data[[table.id]]))
 
-    # dynamic filtering
-    ids.to.keep <- filter_meta(
-        meta = tbl,
-        col = subset.col,
-        criteria = subset.criteria,
-        invert = invert
-    )
+    seurat.obj$percent.mt <- PercentageFeatureSet(seurat.obj, pattern = "^MT-")
 
-    # only keep IDs that exist in Seurat metadata
-    tbl = tbl %>% dplyr::filter(.data[[subset.col]] %in% c(ids.to.keep))
-    ids.to.keep <- intersect(tbl[, table.id], unique(seu.obj@meta.data[, seurat.id]))
+    if (missing(nCount.RNA.val) &&
+        missing(nFeature.RNA.min) &&
+        missing(percent.mt.val)) {
 
-    return(ids.to.keep)
-}
-
-#' Subset a Seurat object using metadata or an external table
-#'
-#' This function subsets a Seurat object based on criteria provided either directly
-#' from Seurat metadata or from an external table. Supports single or multiple criteria,
-#' NA values, and optional inversion to exclude matching cells.
-#'
-#' @param seu.obj Seurat object to subset.
-#' @param seurat.id Character. Column in Seurat metadata to use for identifying cells.
-#' @param subset.col Character. Column to filter on (either in Seurat metadata or external table).
-#' @param subset.criteria Vector. Value(s) to filter by. Can include NA.
-#' @param invert Logical. If TRUE, matching cells are excluded. Default FALSE.
-#' @param subset.tbl.file Character or NULL. Path to external table (CSV/TSV). Default NULL.
-#' @param table.id Character. Column in external table containing IDs. Required if subset.tbl.file is provided.
-#'
-#' @return Subsetted Seurat object.
-#'
-#' @examples
-#' \dontrun{
-#' # Subset Seurat metadata directly
-#' seu.sub <- subset_seurat(seu, seurat.id = "cell_id",
-#'                          subset.col = "cell_type",
-#'                          subset.criteria = c("T_cell", "B_cell"))
-#'
-#' # Subset using external table
-#' seu.sub <- subset_seurat(seu, seurat.id = "cell_id",
-#'                          subset.col = "cell_type",
-#'                          subset.criteria = c("T_cell", "B_cell"),
-#'                          subset.tbl.file = "metadata.csv",
-#'                          table.id = "cell_id")
-#'
-#' # Invert subset (exclude criteria)
-#' seu.sub <- subset_seurat(seu, seurat.id = "cell_id",
-#'                          subset.col = "cell_type",
-#'                          subset.criteria = "T_cell",
-#'                          invert = TRUE)
-#' }
-subset_seurat <- function(
-    seu.obj,
-    seurat.id,
-    subset.col,
-    subset.criteria,
-    invert = FALSE,
-    subset.tbl.file = NULL,
-    table.id = NULL,
-    leveling = FALSE
-) {
-    print(subset.criteria)
-    # determine subset list
-    if (!is.null(subset.tbl.file) && !is.null(table.id)) {
-        # load table
-        tbl <- load_table(subset.tbl.file)
-        ids.to.keep <- filter_table_ids(
-            tbl = tbl,
-            subset.col = subset.col,
-            subset.criteria = subset.criteria,
-            table.id = table.id,
-            seu.obj = seu.obj,
-            seurat.id = seurat.id,
-            invert = invert
-        )
-
-        ids.to.keep <- as.character(ids.to.keep)
-
-        ids.to.remove = setdiff(unique(seu.obj@meta.data[, seurat.id]), ids.to.keep)
-        seurat.col = seurat.id
+        log_message("Processing object without filtering", level = "INFO")
 
     } else {
 
-        # filter from Seurat metadata directly
-        if (!subset.col %in% colnames(seu.obj@meta.data)) {
-            log_msg(message = sprintf('Column %s not found in Seurat metadata.', subset.col), level = 'INFO')
-            stop()
-        }
-
-        print(subset.criteria)
-
-        ids.to.keep = filter_meta(
-            meta = seu.obj@meta.data,
-            col = subset.col,
-            criteria = subset.criteria,
-            invert = invert
-        )
-
-        log_msg(
-            message = sprintf(
-                'Seurat object has %s total identities in the col to be subset (`%s`):\n\t%s\n',
-                length(unique(seu.obj@meta.data[, subset.col])),
-                subset.col,
-                paste0(sort(unique(seu.obj@meta.data[, subset.col]), na.last = TRUE), collapse = ', ')
+        log_message(
+            sprintf(
+                "Filtering nCount_RNA > %s & nFeature_RNA > %s & nFeature_RNA < %s & percent.mt < %s",
+                nCount.RNA.val, nFeature.RNA.min, nFeature.RNA.max, percent.mt.val
             ),
-            level = 'INFO'
+            level = "INFO"
         )
 
-        ids.to.keep <- as.character(ids.to.keep)
-
-        # Ensure the column values are character, including NA
-        seurat.col.values <- as.character(unique(seu.obj@meta.data[, subset.col]))
-
-        # ids.to.remove: everything in the column that is not in ids.to.keep
-        ids.to.remove <- seurat.col.values[!(seurat.col.values %in% ids.to.keep)]
-
-        seurat.col = subset.col
-    }
-    print(seurat.col)
-
-    log_msg(
-        message = sprintf(
-            'Preparing to subset Seurat object:\n\tColumn for subsetting: %s\n\tCriteria for subsetting: %s\n\tInvert: %s\n',
-            subset.col,
-            paste0(subset.criteria, collapse = ", "),
-            invert
-        ),
-        level = 'INFO'
-    )
-
-    if (length(ids.to.keep) == 0) {
-        log_msg(
-            message = 'No identities matching the entered information were found. Returning original object.',
-            level = 'WARN'
+        seurat.obj <- subset(
+            seurat.obj,
+            subset =
+                nCount_RNA > nCount.RNA.val &
+                nFeature_RNA > nFeature.RNA.min &
+                nFeature_RNA < nFeature.RNA.max &
+                percent.mt < percent.mt.val
         )
-        return(seu.obj)
     }
 
-    print(ids.to.remove)
-    log_msg(
-        message = sprintf(
-            'The following %s identities will be REMOVED:\n\t%s\n',
-            length(ids.to.remove),
-            paste0(sort(ids.to.remove, na.last = TRUE), collapse = ', ')
-        ),
-        level = 'INFO'
-    )
+    seurat.obj <- seurat.obj %>%
+        NormalizeData() %>%
+        FindVariableFeatures() %>%
+        ScaleData() %>%
+        RunPCA()
 
-    log_msg(
-        message = sprintf(
-            'Seurat total number of cells before subsetting: %s\n',
-            ncol(seu.obj)
-        ),
-        level = 'INFO'
-    )
-    
-    # Subset Seurat
-    # ===================
-    seu.obj = subset(seu.obj, subset = !!sym(seurat.col) %in% c(ids.to.keep))
-    # ===================
+    pcs <- get_pcs(seurat.obj)
 
-    # === Refactor / "Leveling" after subsetting ===
-    print(leveling)
-    if (!is.null(leveling)) {
+    seurat.obj <- seurat.obj %>%
+        FindNeighbors(dims = 1:pcs) %>%
+        FindClusters() %>%
+        RunUMAP(dims = 1:pcs, reduction = "pca")
 
-        if (identical(leveling, FALSE)) {
-            # Skip leveling entirely
-            log_msg(sprintf('Skipping leveling for column %s', seurat.col), level = 'INFO')
-
-        } else if (length(leveling) == 1 && leveling == "rev()") {
-            # Reverse current levels after subsetting
-            print('Relevling')
-            current_levels <- levels(seu.obj@meta.data[[seurat.col]])
-            print(current_levels)
-            kept_levels <- intersect(current_levels, unique(seu.obj@meta.data[[seurat.col]]))
-            print(kept_levels)
-            new_levels <- rev(kept_levels)
-
-            seu.obj@meta.data[[seurat.col]] <- factor(seu.obj@meta.data[[seurat.col]], levels = new_levels)
-
-        } else if (is.character(leveling)) {
-            # Use user-specified order, drop missing items
-            new_levels <- leveling[leveling %in% unique(seu.obj@meta.data[[seurat.col]])]
-            seu.obj@meta.data[[seurat.col]] <- factor(seu.obj@meta.data[[seurat.col]], levels = new_levels)
-
-        } else {
-            # Fallback: keep previous order minus dropped items
-            current_levels <- levels(seu.obj@meta.data[[seurat.col]])
-            kept_levels <- intersect(current_levels, unique(seu.obj@meta.data[[seurat.col]]))
-            seu.obj@meta.data[[seurat.col]] <- factor(seu.obj@meta.data[[seurat.col]], levels = kept_levels)
-        }
-
-    } else if (is.null(leveling) && is.null(levels(seu.obj@meta.data[, seurat.col]))) {
-
-        message('No leveling.')
-
-    } else if (is.null(leveling) && !is.null(levels(seu.obj@meta.data[, seurat.col]))) {
-        # Default behavior if leveling is NULL
-        current_levels <- levels(seu.obj@meta.data[[seurat.col]])
-        kept_levels <- intersect(current_levels, unique(seu.obj@meta.data[[seurat.col]]))
-        seu.obj@meta.data[[seurat.col]] <- factor(seu.obj@meta.data[[seurat.col]], levels = kept_levels)
-    }
-
-    log_msg(
-        message = sprintf(
-            'Seurat object subset at column %s.\n\tKept the following %s identities:\n\t\t%s',
-            seurat.col,
-            length(sort(unique(seu.obj@meta.data[, seurat.col]))),
-            paste0(sort(unique(seu.obj@meta.data[, seurat.col]), na.last = TRUE), collapse = ', ')
-        ),
-        level = 'INFO'
-    )
-    log_msg(
-        message = sprintf(
-            'Remaining number of cells: %s\n\n\n',
-            ncol(seu.obj)
-        ),
-        level = 'INFO'
-    )
-
-    return(seu.obj)
+    return(seurat.obj)
 }
 
+# ------------------------------------------------------------------------------
+# QC plotting
+# ------------------------------------------------------------------------------
 
+#' Generate QC plots for a Seurat object
+#'
+#' Produces UMAP clustering and violin plots of key QC metrics and saves
+#' them to a PDF file.
+#'
+#' @param seurat.obj Seurat object.
+#' @param filename Character. Output PDF file path.
+#'
+#' @return NULL (file written to disk).
+make_qc_plots <- function(seurat.obj, filename, plot.label = "No filtering") {
 
-# run_diff_exp = function(
-#   seu.obj,
-#   celltype.col,
-#   meta.col,
-#   meta_comparison = NULL,
-#   group_by = NULL
-# ) {
-#   DefaultAssay(seu.obj) = "RNA"
-  
-#   meta = seu.obj@meta.data
-  
-#   # Optionally subset by group_by columns
-#   if (!is.null(group_by)) {
-#     # Keep only rows where all group_by columns are non-NA
-#     for (gcol in group_by) {
-#       seu.obj <- subset(seu.obj, subset = !is.na(get(gcol)))
-#     }
-#   }
-  
-#   celltypes  = unique(meta[[celltype.col]])
-#   conditions = unique(meta[[meta.col]])
-  
-#   # If meta_comparison is provided, subset conditions
-#   if (!is.null(meta_comparison)) {
-#     conditions <- intersect(conditions, meta_comparison)
-#   }
-  
-#   log_msg(
-#     message = sprintf(
-#       'Identities present in the Seurat object: \n\tCelltypes from column `%s`:\n\t\t%s \n\tConditions from column `%s`:\n\t\t%s',
-#       celltype.col,
-#       paste0(celltypes, collapse = ", "),
-#       meta.col,
-#       paste0(conditions, collapse = ", ")
-#     ),
-#     level = 'INFO'
-#   )
-  
-#   # Combine celltype + meta_col to define identities
-#   combo_col = paste0(celltype.col, "__", meta.col)
-#   seu.obj@meta.data[[combo_col]] = paste0(meta[[celltype.col]], "__", meta[[meta.col]])
-#   Idents(seu.obj) = seu.obj@meta.data[[combo_col]]
-  
-#   outfile_list = c()
-  
-#   for (celltype in celltypes) {
-#     # Subset to current celltype
-#     for (i in 1:(length(conditions) - 1)) {
-#       for (j in (i + 1):length(conditions)) {
-#         condition1 = conditions[i]
-#         condition2 = conditions[j]
-        
-#         ident1 = paste0(celltype, "__", condition1)
-#         ident2 = paste0(celltype, "__", condition2)
-        
-#         if (!(ident1 %in% Idents(seu.obj))) next
-#         if (!(ident2 %in% Idents(seu.obj))) next
-        
-#         log_msg(
-#           message = sprintf(
-#             "Running differential expression for `%s` vs `%s` in celltype `%s`",
-#             condition1, condition2, celltype
-#           ),
-#           level = "INFO"
-#         )
-        
-#         de = withCallingHandlers(
-#           FindMarkers(
-#             object = seu.obj,
-#             ident.1 = ident1,
-#             ident.2 = ident2,
-#             logfc.threshold = 0,
-#             min.pct = 0
-#           ),
-#           message = function(m) log_msg(message = conditionMessage(m), level = "INFO")
-#         ) %>%
-#           rownames_to_column("gene") %>%
-#           dplyr::select("gene", "pct.1", "pct.2", "avg_log2FC", "p_val", "p_val_adj")
-        
-#         # Construct outfile name
-#         clean_celltype = gsub(" ", "_", gsub("/", "-", celltype))
-#         outfile_raw = paste0(
-#           meta.col, "__", condition1, "_v_", condition2, "__",
-#           celltype.col, "__", clean_celltype, ".csv"
-#         )
-        
-#         write.csv(de, outfile_raw, sep = "\t", quote = FALSE, row.names = FALSE)
-#         outfile_list = c(outfile_list, outfile_raw)
-#       }
-#     }
-#   }
-  
-#   return(outfile_list)
-# }
+    sample <- seurat.obj@project.name
 
+    DefaultAssay(seurat.obj) <- "RNA"
 
+    umap.clust <- DimPlot(seurat.obj, group.by = "seurat_clusters") +
+        labs(title = sample, subtitle = plot.label)
 
+    vln.rna <- plot_grid(
+        ggplot() +
+            labs(title = sample, subtitle = plot.label) +
+            theme(plot.title = element_text(size = 15, vjust = -0.5, face = "bold")),
+        VlnPlot(seurat.obj, features = c("nCount_RNA", "nFeature_RNA", "percent.mt")),
+        ncol = 1,
+        rel_heights = c(0.05, 1)
+    )
+
+    pdf(file = filename, width = 10, height = 8)
+    print(umap.clust)
+    print(vln.rna)
+    dev.off()
+}
+
+# ------------------------------------------------------------------------------
+# Differential expression (cell-level)
+# ------------------------------------------------------------------------------
+
+#' Run differential expression analysis using Seurat
+#'
+#' Performs pairwise differential expression testing between conditions within
+#' each cell type using \code{FindMarkers}. Optionally stratifies the analysis
+#' by additional metadata columns.
+#'
+#' @param seu.obj Seurat object.
+#' @param celltype.col Character. Column defining cell types.
+#' @param meta.col Character. Column defining conditions.
+#' @param meta_comparison Character vector or NULL. Subset of conditions to compare.
+#' @param group_by Character vector or NULL. Columns to stratify analysis by.
+#' @param outfile_base Character. Base path for output files.
+#'
+#' @return Character vector of output file paths.
 differential_expression <- function(
     seu.obj,
     celltype.col,
@@ -460,57 +188,69 @@ differential_expression <- function(
     outfile_base
 ) {
 
-  DefaultAssay(seu.obj) <- "RNA"
+    DefaultAssay(seu.obj) <- "RNA"
 
-  # If no group_by, just run DE on the full object
-  if (is.null(group_by)) {
+    if (is.null(group_by)) {
 
-    res = run_findmarkers(
-        seu.obj = seu.obj,
-        celltype.col = celltype.col,
-        meta.col = meta.col,
-        meta_comparison = meta_comparison,
-        outfile_base = outfile_base
-    )
+        return(run_findmarkers(
+            seu.obj          = seu.obj,
+            celltype.col     = celltype.col,
+            meta.col         = meta.col,
+            meta_comparison  = meta_comparison,
+            outfile_base     = outfile_base
+        ))
+    }
 
-    return(res)
-
-  } else if (!is.null(group_by)) {
-
-    # Otherwise, loop over group_by columns
     all_outfiles <- c()
+
     for (gcol in group_by) {
+
         unique_vals <- as.character(unique(seu.obj@meta.data[[gcol]]))
-        log_msg(
-            message = sprintf("Running DE grouped by `%s` with %d unique values: %s",
-                gcol,
-                length(unique_vals),
-                paste0(unique_vals, collapse = ', ')
+
+        log_message(
+            sprintf(
+                "Running DE grouped by `%s` with %d values: %s",
+                gcol, length(unique_vals), paste(unique_vals, collapse = ", ")
             ),
-        level = "INFO"
+            level = "INFO"
         )
 
         for (val in unique_vals) {
-            log_msg(message = sprintf("Subsetting %s == %s", gcol, val), level = "INFO")
-            subset_obj = subset(seu.obj, subset = !!sym(gcol) == val)
 
-            outfiles = run_findmarkers(
-                subset_obj,
-                celltype.col,
-                meta.col,
-                meta_comparison,
-                prefix = paste0(gcol, "__", val),
-                outfile_base
+            log_message(sprintf("Subsetting %s == %s", gcol, val), level = "INFO")
+
+            subset_obj <- subset(seu.obj, subset = !!sym(gcol) == val)
+
+            outfiles <- run_findmarkers(
+                seu.obj         = subset_obj,
+                celltype.col    = celltype.col,
+                meta.col        = meta.col,
+                meta_comparison = meta_comparison,
+                prefix          = paste0(gcol, "__", val),
+                outfile_base    = outfile_base
             )
 
             all_outfiles <- c(all_outfiles, outfiles)
         }
     }
-  }
-  return(all_outfiles)
+
+    return(all_outfiles)
 }
 
-# Helper function: run DE on a given Seurat object subset
+#' Helper: run Seurat FindMarkers across cell types and conditions
+#'
+#' Internal helper for \code{differential_expression}. Iterates over all
+#' cell types and condition pairs, performs differential expression, and
+#' writes results to disk.
+#'
+#' @param seu.obj Seurat object.
+#' @param celltype.col Character. Cell type column.
+#' @param meta.col Character. Condition column.
+#' @param meta_comparison Character vector or NULL.
+#' @param prefix Character or NULL. Prefix for output files.
+#' @param outfile_base Character. Output base path.
+#'
+#' @return Character vector of output file paths.
 run_findmarkers <- function(
     seu.obj,
     celltype.col,
@@ -520,10 +260,10 @@ run_findmarkers <- function(
     outfile_base
 ) {
 
-    dir.create(dirname(outfile_base), showWarnings = FALSE, recursive = TRUE)
+    dir.create(dirname(outfile_base), recursive = TRUE, showWarnings = FALSE)
 
-    meta <- seu.obj@meta.data
-    celltypes <- unique(meta[[celltype.col]])
+    meta       <- seu.obj@meta.data
+    celltypes  <- unique(meta[[celltype.col]])
     conditions <- unique(meta[[meta.col]])
 
     if (!is.null(meta_comparison)) {
@@ -537,8 +277,9 @@ run_findmarkers <- function(
     outfile_list <- c()
 
     for (celltype in celltypes) {
-        for (i in 1:(length(conditions)-1)) {
-        for (j in (i+1):length(conditions)) {
+        for (i in 1:(length(conditions) - 1)) {
+        for (j in (i + 1):length(conditions)) {
+
             condition1 <- conditions[i]
             condition2 <- conditions[j]
 
@@ -548,53 +289,182 @@ run_findmarkers <- function(
             if (!(ident1 %in% Idents(seu.obj))) next
             if (!(ident2 %in% Idents(seu.obj))) next
 
-            log_msg(sprintf("DE: %s vs %s in celltype %s", condition1, condition2, celltype), level="INFO")
+            log_message(
+                sprintf("DE: %s vs %s in celltype %s", condition1, condition2, celltype),
+                level = "INFO"
+            )
 
-            # Try-catch to handle errors gracefully
             de <- tryCatch(
                 {
                     withCallingHandlers(
                         FindMarkers(
-                        object = seu.obj,
-                        ident.1 = ident1,
-                        ident.2 = ident2,
-                        logfc.threshold = 0,
-                        min.pct = 0
+                            object = seu.obj,
+                            ident.1 = ident1,
+                            ident.2 = ident2,
+                            logfc.threshold = 0,
+                            min.pct = 0
                         ),
-                        message = function(m) log_msg(message = conditionMessage(m), level = "INFO")
+                        message = function(m)
+                            log_message(conditionMessage(m), level = "MSG")
                     ) %>%
-                    rownames_to_column("gene") %>%
-                    dplyr::select("gene", "pct.1", "pct.2", "avg_log2FC", "p_val", "p_val_adj")
+                        rownames_to_column("gene") %>%
+                        dplyr::select(gene, pct.1, pct.2, avg_log2FC, p_val, p_val_adj)
                 },
                 error = function(e) {
-                log_msg(
-                    message = sprintf(
-                    "Skipping DE for `%s` vs `%s` in celltype `%s`: %s",
-                    condition1, condition2, celltype, e$message
-                    ),
-                    level = "INFO"
-                )
-                return(NULL)
+                    log_message(
+                        sprintf(
+                            "Skipping `%s` vs `%s` in `%s`: %s",
+                            condition1, condition2, celltype, e$message
+                        ),
+                        level = "WARN"
+                    )
+                    return(NULL)
                 }
             )
 
-        if (is.null(de)) next  # skip to next comparison
-            clean_celltype <- gsub(" ", "_", gsub("/", "-", celltype))
-            prefix_str <- if (!is.null(prefix)) paste0(prefix, "__") else ""
+            if (is.null(de)) next
 
-            outfile_raw <- paste0(
-                outfile_base, '__',
+            clean_celltype <- gsub(" ", "_", gsub("/", "-", celltype))
+            prefix_str     <- if (!is.null(prefix)) paste0(prefix, "__") else ""
+
+            outfile <- paste0(
+                outfile_base, "__",
                 prefix_str,
                 meta.col, "__", condition1, "_v_", condition2, "__",
-                celltype.col, "__", clean_celltype, ".tsv")
+                celltype.col, "__", clean_celltype, ".tsv"
+            )
 
-            outfile_raw = gsub(' ', '_', outfile_raw)
+            outfile <- gsub(" ", "_", outfile)
 
-            write.table(de, outfile_raw, sep = "\t", quote = FALSE, row.names = FALSE)
-            outfile_list <- c(outfile_list, outfile_raw)
-        }
-        }
+            write.table(de, outfile, sep = "\t", quote = FALSE, row.names = FALSE)
+
+            outfile_list <- c(outfile_list, outfile)
+        }}
     }
 
     return(outfile_list)
 }
+
+# ------------------------------------------------------------------------------
+# Differential expression (pseudobulk / DESeq2)
+# ------------------------------------------------------------------------------
+
+#' Run pseudobulk differential expression using DESeq2
+#'
+#' Aggregates counts per sample and performs differential expression using
+#' \code{DESeq2}. Supports optional grouping across metadata variables.
+#'
+#' @param seu.obj Seurat object.
+#' @param sample.col Character. Sample identifier column.
+#' @param celltype.col Character. Cell type column.
+#' @param meta.col Character. Condition column.
+#' @param meta_comparison Character vector or NULL.
+#' @param group_by Character vector or NULL.
+#' @param min.cells Integer. Minimum cells per sample.
+#' @param outfile_base Character. Output base path.
+#'
+#' @return Character vector of output file paths.
+pseudobulk_differential_expression <- function(
+    seu.obj,
+    sample.col,
+    celltype.col,
+    meta.col,
+    meta_comparison = NULL,
+    group_by = NULL,
+    min.cells = 10,
+    outfile_base
+) {
+
+    DefaultAssay(seu.obj) <- "RNA"
+
+    if (is.null(group_by)) {
+        return(run_deseq(
+            seu.obj         = seu.obj,
+            sample.col      = sample.col,
+            celltype.col    = celltype.col,
+            meta.col        = meta.col,
+            meta_comparison = meta_comparison,
+            min.cells       = min.cells,
+            outfile_base    = outfile_base
+        ))
+    }
+
+    all_outfiles <- c()
+
+    for (gcol in group_by) {
+
+        unique_vals <- as.character(unique(seu.obj@meta.data[[gcol]]))
+
+        log_message(
+            sprintf(
+                "Running pseudobulk DE grouped by `%s` (%d values)",
+                gcol, length(unique_vals)
+            ),
+            level = "INFO"
+        )
+
+        for (val in unique_vals) {
+
+            subset_obj <- subset(seu.obj, subset = !!sym(gcol) == val)
+
+            outfiles <- run_deseq(
+                seu.obj         = subset_obj,
+                sample.col      = sample.col,
+                celltype.col    = celltype.col,
+                meta.col        = meta.col,
+                meta_comparison = meta_comparison,
+                min.cells       = min.cells,
+                prefix          = paste0(gcol, "__", val),
+                outfile_base    = outfile_base
+            )
+
+            all_outfiles <- c(all_outfiles, outfiles)
+        }
+    }
+
+    return(all_outfiles)
+}
+
+# ------------------------------------------------------------------------------
+# Project naming
+# ------------------------------------------------------------------------------
+
+#' Construct a standardized project name
+#'
+#' Builds a project identifier string from two Seurat objects and their
+#' associated filtering criteria, along with a version tag.
+#'
+#' @param seu.name.1 Character. Name of first dataset.
+#' @param seu.obj.1.criteria List. Criteria applied to first dataset.
+#' @param seu.name.2 Character. Name of second dataset.
+#' @param seu.obj.2.criteria List. Criteria applied to second dataset.
+#' @param project.version Character. Version string.
+#'
+#' @return Character. Constructed project name.
+make_project_name <- function(
+    seu.name.1,
+    seu.obj.1.criteria,
+    seu.name.2,
+    seu.obj.2.criteria,
+    project.version
+) {
+
+    project.name <- paste0(
+        seu.name.1,
+        stringr::str_remove(
+            paste0("_", paste(unname(unlist(seu.obj.1.criteria)), collapse = "_")),
+            "_+$"
+        ),
+        "__and__",
+        seu.name.2,
+        stringr::str_remove(
+            paste0("_", paste(unname(unlist(seu.obj.2.criteria)), collapse = "_")),
+            "_+$"
+        ),
+        "__",
+        project.version
+    )
+
+    return(project.name)
+}
+
