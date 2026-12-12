@@ -12,7 +12,7 @@ project:
 seed: 42
 debug: false                     # true: save each R job's Snakemake object under debug/
 
-modules: [setup, preprocess, integrate, annotate]
+modules: [setup, preprocess, integrate, annotate, analysis]
 
 # -- SOFTWARE -------------------------------------------------------------------
 software:
@@ -93,3 +93,72 @@ annotate:
     proportion: false
     clone_size: {Single: 1, Small: 5, Medium: 20, Large: 100, Hyperexpanded: 500}
   umap_columns: [Monaco_labels, Monaco_celltype_level_1, Clone_size]
+
+# -- ANALYSIS -------------------------------------------------------------------
+analysis:
+  de: {assay: RNA, filter_log2fc: 0.25, filter_padj: 0.05, volcano_top_n_labels: 10, write_xlsx: true}
+  fgsea:
+    species: Homo sapiens
+    collections:                 # msigdbr {category, subcategory} or {gmt: file}
+      hallmark: {category: H}
+      kegg: {category: C2, subcategory: 'CP:KEGG_LEGACY'}
+      gobp: {category: C5, subcategory: 'GO:BP'}
+    min_size: 30
+    max_size: 500
+    padj_thresh: 0.05
+    top_n: 10
+  enrichment: {orgdb: org.Hs.eg.db, keytype: SYMBOL, padj_thresh: 0.05, show_n: 20}
+  composition: {propeller_transform: logit, sccomp_cores: 4}
+  coupling: {min_cells: 50, n_perm: 2000, n_boot: 2000}
+
+# The earlier ANALYSES block, keys in lower case. ALL starts from the annotated
+# object; TCR (or any other type) starts from the same analysis' ALL object.
+analyses:
+  MAIN_ANALYSIS:
+    ALL:
+      subset_info:
+        - {col: null}
+      diff_exp_info:
+        - meta_col: [Condition, Genotype]
+          celltype_col: [Monaco_celltype_level_1, Monaco_celltype_level_2, Monaco_celltype_level_3, Monaco_celltype_level_4]
+          examine_genes:
+            - {name: cytokines, gene_list: input/metadata/cytokines_of_interest.txt}
+      pseudobulk_info:
+        - sample_col: [sample.name]
+          meta_col: [Sex]                  # covariates
+          group_by: [Genotype]             # the column compared
+          celltype_col: [Monaco_celltype_level_1, Monaco_celltype_level_2, Monaco_celltype_level_3, Monaco_celltype_level_4]
+      fgsea_info:
+        - {collections: [hallmark], on: [sc, pseudobulk]}
+      composition_info:
+        - {group_by: Condition, celltype_col: [Monaco_celltype_level_4], sample_col: sample.name, method: [sccomp, propeller]}
+    TCR:
+      subset_info:
+        - col: Clone_size
+          criteria: 'NA'
+          invert: true
+          leveling: [Single, Small, Medium, Large, Hyperexpanded]
+        - col: Monaco_celltype_level_1
+          criteria: [CD8 T cells, CD4 T cells]
+          leveling: [CD4 T cells, CD8 T cells]
+      diff_exp_info:
+        - meta_col: Clone_size
+          meta_comparison: [Single, Hyperexpanded]
+          group_by: [Condition, Genotype]
+          celltype_col: [Monaco_celltype_level_1, Monaco_celltype_level_2, Monaco_celltype_level_3, Monaco_celltype_level_4]
+      pseudobulk_info:
+        - sample_col: [sample.name]
+          meta_col: [Sex]
+          group_by: [Genotype]
+          celltype_col: [Monaco_celltype_level_1, Monaco_celltype_level_2, Monaco_celltype_level_3, Monaco_celltype_level_4]
+      clone_size_info:
+        - {clone_col: Clone_size, clone_levels: [Single, Hyperexpanded], condition_col: Condition, sample_col: sample.name, celltype_col: [Monaco_celltype_level_1]}
+  SUB_ANALYSIS:
+    ALL:
+      subset_info:
+        - {col: Use_in_subanalysis, criteria: y, table: input/samples_for_subanalysis.csv, table_id: Subject_ID, seurat_id: Subject_ID}
+      diff_exp_info:
+        - meta_col: [Condition, Genotype]
+          celltype_col: [Monaco_celltype_level_1, Monaco_celltype_level_2, Monaco_celltype_level_3, Monaco_celltype_level_4]
+      pseudobulk_info:
+        - {sample_col: [sample.name], meta_col: [Sex], group_by: [Genotype], celltype_col: [Monaco_celltype_level_1, Monaco_celltype_level_2, Monaco_celltype_level_3, Monaco_celltype_level_4]}

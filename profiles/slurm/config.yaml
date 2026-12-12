@@ -66,3 +66,58 @@ set-resources:
     runtime: 4:00:00
     time: 4:00:00
     cpus_per_task: 4
+
+  subset_object:
+    mem_mb: 240000
+    runtime: 2:00:00
+    time: 2:00:00
+
+  de_sc:
+    mem_mb: 128000
+    runtime: 12:00:00
+    time: 12:00:00
+
+  de_pseudobulk:
+    mem_mb: 128000
+    runtime: 4:00:00
+    time: 4:00:00
+
+  de_clone_size:
+    mem_mb: 128000
+    runtime: 4:00:00
+    time: 4:00:00
+
+  fgsea:
+    mem_mb: 16000
+    runtime: 2:00:00
+    time: 2:00:00
+
+  enrichment_ora:
+    mem_mb: 16000
+    runtime: 4:00:00
+    time: 4:00:00
+
+  enrichment_gsea:
+    mem_mb: 16000
+    runtime: 4:00:00
+    time: 4:00:00
+
+  composition_sccomp:
+    mem_mb: 64000
+    runtime: 4:00:00
+    time: 4:00:00
+
+  composition_propeller:
+    mem_mb: 64000
+    runtime: 1:00:00
+    time: 1:00:00
+
+  celltype_coupling:
+    mem_mb: 64000
+    runtime: 1:00:00
+    time: 1:00:00
+
+  trajectory:
+    mem_mb: 240000
+    runtime: 8:00:00
+    time: 8:00:00

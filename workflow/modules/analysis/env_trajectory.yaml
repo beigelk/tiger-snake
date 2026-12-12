@@ -1,0 +1,14 @@
+# Monocle3 for the optional trajectory rule. Env and image:
+# tiger-analysis-trajectory. Kept apart because monocle3 pins many
+# dependencies the main analysis env does not need.
+name: tiger-analysis-trajectory
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - r-base=4.4
+  - r-seurat>=5.1
+  - r-qs2
+  - r-ggplot2
+  - r-monocle3>=1.4   # 1.3 fails in cluster_cells with igraph >= 2.1

@@ -16,6 +16,10 @@
 #   source(file.path(smk@scriptdir, "..", "..", "..", "lib", "R", "chord.R"))
 ###############################################################################
 
+suppressPackageStartupMessages({
+  library(tidyverse)
+})
+
 .chord_null <- function(x, y) if (is.null(x)) y else x
 
 

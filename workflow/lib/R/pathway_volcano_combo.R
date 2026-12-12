@@ -16,6 +16,13 @@
 #   source(file.path(smk@scriptdir, "..", "..", "..", "lib", "R", "pathway_volcano_combo.R"))
 ###############################################################################
 
+suppressPackageStartupMessages({
+  library(tidyverse)
+  library(ggrepel)
+  library(ggtext)
+  library(patchwork)
+})
+
 #' Lollipop of the top pathways beside a volcano of their leading-edge genes
 #'
 #' Reads one comparison x cell type DE table (`de_output_prefix`) and its

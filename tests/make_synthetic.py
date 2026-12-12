@@ -40,6 +40,8 @@ MARKERS = {
 CYTOKINES = ["IFNG", "IL2", "TNF", "IL17A", "IL4", "IL10", "IL6", "CXCL8", "IL1B", "CCL5"]
 MT = [f"MT-{g}" for g in ["CO1", "CO2", "CO3", "ND1", "ND2", "ND4", "ATP6", "CYB"]]
 N_FILLER = 600
+# Up in T cells of CH22 (more in CH22 + Psychosis); a gene set in gene_sets.gmt
+DISEASE_UP = ["IFNG", "TNF", "IL17A"] + [f"GENE{i}" for i in range(1, 16)]
 
 # (clinical VCFS.ID, h5 sample part, condition, genotype, sex, include)
 SAMPLES = [
@@ -84,8 +86,8 @@ def simulate_sample(rng, genes, prof, condition, n_cells):
     size = rng.lognormal(0, 0.35, size=n_cells)
     mu = prof[:, types] * size[None, :]
     if condition != "Control":
-        for g in ["IFNG", "TNF", "IL17A"]:
-            tcell = np.isin(types, [0, 1])
+        tcell = np.isin(types, [0, 1])
+        for g in DISEASE_UP:
             mu[genes.index(g), tcell] += 4 if condition == "CH22 + Psychosis" else 2
     counts = rng.poisson(mu)
     # a few low-quality cells: tiny libraries and high mitochondrial share
@@ -176,6 +178,19 @@ def write_reference(path, genes, prof):
     df.to_csv(path)
 
 
+def write_gmt(path, genes, rng):
+    """Gene sets for fgsea: one per cell type's markers, the cytokines, and random filler sets."""
+    sets = {f"SYNTH_{t.upper().replace(' ', '_')}": MARKERS[t] for t in TYPES}
+    sets["SYNTH_CYTOKINES"] = CYTOKINES
+    sets["SYNTH_DISEASE_UP"] = DISEASE_UP
+    filler = [g for g in genes if g.startswith("GENE") and g not in DISEASE_UP]
+    for i in range(1, 41):
+        sets[f"SYNTH_RANDOM_{i}"] = list(rng.choice(filler, 40, replace=False))
+    with open(path, "w") as fh:
+        for name, gs in sets.items():
+            fh.write("\t".join([name, "synthetic"] + list(gs)) + "\n")
+
+
 def config(out):
     """The synthetic config: 22q-style matching, low QC thresholds, small analyses."""
     data = os.path.abspath(out)
@@ -221,6 +236,37 @@ def config(out):
             },
             "umap_columns": ["Synth_labels", "Synth_celltype_level_1", "Psychosis", "Clone_size"],
         },
+        "analysis": {
+            "de": {"write_xlsx": False},
+            "fgsea": {"collections": {"synthetic": {"gmt": os.path.join(meta, "gene_sets.gmt")}}, "min_size": 5},
+        },
+        "analyses": {
+            "MAIN": {
+                "ALL": {
+                    "subset_info": [{"col": None}],
+                    "diff_exp_info": [{"meta_col": ["Group"], "celltype_col": ["Synth_celltype_level_1"],
+                                       "condition_levels": ["Control", "CH22", "SCZ"],
+                                       "examine_genes": [{"name": "cytokines",
+                                                          "gene_list": os.path.join(meta, "cytokines_of_interest.txt")}]}],
+                    "pseudobulk_info": [{"sample_col": ["Sample_ID"], "group_by": ["Group"],
+                                         "condition_levels": ["Control", "CH22", "SCZ"],
+                                         "celltype_col": ["Synth_celltype_level_1"], "min_samples": 2, "min_cells": 5}],
+                    "fgsea_info": [{"collections": ["synthetic"], "on": ["sc", "pseudobulk"]}],
+                    "composition_info": [{"group_by": "Group", "celltype_col": ["Synth_labels"],
+                                          "method": ["propeller", "sccomp"], "remove_outliers": False}],
+                },
+                "TCR": {
+                    "subset_info": [{"col": "Clone_size", "criteria": "NA", "invert": True,
+                                     "leveling": ["Single", "Small", "Medium", "Large"]}],
+                    "diff_exp_info": [{"meta_col": "Clone_size", "meta_comparison": ["Single", "Large"],
+                                       "group_by": ["Group"], "celltype_col": ["Synth_labels"]}],
+                    "clone_size_info": [{"clone_col": "Clone_size", "clone_levels": ["Single", "Large"],
+                                         "condition_col": "Group", "celltype_col": ["Synth_labels"],
+                                         "min_donors": 2, "min_cells": 3}],
+                    "fgsea_info": [{"collections": ["synthetic"], "on": ["clone_size"]}],
+                },
+            }
+        },
     }
 
 
@@ -246,6 +292,7 @@ def main():
                       rng, barcodes, types, cond, shared)
     write_metadata(os.path.join(a.out, "metadata"))
     write_reference(os.path.join(a.out, "metadata", "singler_reference.csv"), genes, prof)
+    write_gmt(os.path.join(a.out, "metadata", "gene_sets.gmt"), genes, rng)
     with open(os.path.join(a.out, "config_synthetic.yaml"), "w") as fh:
         yaml.safe_dump(config(a.out), fh, sort_keys=False)
     print(f"Wrote synthetic project to {a.out}")

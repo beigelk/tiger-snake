@@ -1,0 +1,40 @@
+# R software for the analysis module: DE (Seurat, edgeR, limma, DESeq2),
+# fgsea + msigdbr, clusterProfiler, composition (sccomp, speckle, vegan) and
+# the coupling model (emmeans). Env and image: tiger-analysis-r.
+# R 4.5: the bioconda builds of sccomp 2.x and speckle need it.
+# msigdbr >= 10 keeps its gene sets in msigdbdf, which conda does not have:
+# env_r.post.R installs it (needs internet once), or give
+# analysis.fgsea.collections a GMT file instead. sccomp needs cmdstanr >= 0.9,
+# newer than conda's, so env_r.post.R installs that too.
+name: tiger-analysis-r
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - r-base=4.5
+  - r-seurat>=5.1
+  - r-seuratobject
+  - r-qs2
+  - r-tidyverse
+  - r-openxlsx
+  - r-ggrepel
+  - r-ggtext
+  - r-patchwork
+  - r-ggpubr
+  - r-rstatix
+  - r-rcartocolor
+  - r-vegan
+  - r-emmeans
+  - r-msigdbr
+  - r-remotes
+  - bioconductor-edger
+  - bioconductor-limma
+  - bioconductor-deseq2
+  - bioconductor-fgsea
+  - bioconductor-clusterprofiler
+  - bioconductor-enrichplot
+  - bioconductor-org.hs.eg.db
+  - bioconductor-sccomp
+  - cmdstan             # sccomp's Stan models; cmdstanr comes from env_r.post.R
+  - bioconductor-speckle

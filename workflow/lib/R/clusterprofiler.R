@@ -1,49 +1,23 @@
-# =============================================================================
-# clusterProfiler PIPELINE (ORA + GSEA)
+###############################################################################
+# File:     clusterprofiler.R
+# Purpose:  clusterProfiler GO over-representation (up/down genes) and GO GSEA on DE results
 #
-# Run this AFTER DE_fgsea_pipeline.R in the same session -- it reuses CFG,
-# log_message(), plot_pdf_and_png(), write_table(), and the DE results
-# object returned by RunDE() / RunPairwiseDE().
+# Description:
+#   From dev/bcells_clusters_profiler.R. CFG defaults are now argument
+#   defaults (orgdb "org.Hs.eg.db", keytype SYMBOL, ont BP, ...);
+#   output_prefix is required. orgdb may be the OrgDb object or its package
+#   name. Reads the combined table from de.R, pseudobulk.R or
+#   pseudobulk_clone.R.
 #
-# Usage:
-#   source("DE_fgsea_pipeline.R")
-#   source("clusterProfiler_pipeline.R")
-#
-#   CFG$seurat_obj <- my_seurat
-#   de_results <- RunDE()
-#
-#   ora_results  <- RunClusterProfilerORA(de_results)
-#   gsea_results <- RunClusterProfilerGSEA(de_results)
-# =============================================================================
+# Usage (after snake_init()):
+#   source(file.path(smk@scriptdir, "..", "..", "..", "lib", "R", "clusterprofiler.R"))
+###############################################################################
 
-library(clusterProfiler)
-library(enrichplot)
-library(org.Hs.eg.db)   # swap for the appropriate OrgDb if not human
-library(forcats)
-
-
-# =============================================================================
-# CONFIG ADDITIONS -- appended to the existing CFG list from
-# DE_fgsea_pipeline.R. Edit these, not the code below.
-# =============================================================================
-
-CFG$cp_output_prefix <- "results/clusterProfiler"
-
-CFG$cp_orgdb    <- org.Hs.eg.db   # OrgDb for the organism, e.g. org.Mm.eg.db for mouse
-CFG$cp_keytype  <- "SYMBOL"       # matches CFG$label_col ("gene") values
-CFG$cp_ont      <- "BP"           # "BP", "MF", "CC", or "ALL"
-
-CFG$cp_ora_padj_thresh <- 0.05    # padj cutoff used to build the ORA gene list
-CFG$cp_ora_pvalue_cutoff <- 0.05  # pvalueCutoff passed to enrichGO()
-CFG$cp_ora_simplify <- TRUE       # collapse redundant GO terms via simplify()
-CFG$cp_ora_simplify_cutoff <- 0.7 # semantic similarity cutoff for simplify()
-
-CFG$cp_gsea_seed <- 123
-CFG$cp_gsea_pvalue_cutoff <- 0.05
-
-CFG$cp_show_n <- 20     # categories shown in dotplot / lollipop
-CFG$cp_res    <- 600    # PNG resolution
-
+suppressPackageStartupMessages({
+  library(tidyverse)
+  library(clusterProfiler)
+  library(enrichplot)
+})
 
 # =============================================================================
 # Over-representation analysis (ORA)
@@ -231,15 +205,15 @@ run_ora_go <- function(
 #' @export
 RunClusterProfilerORA <- function(
     de_results,
-    orgdb = CFG$cp_orgdb, keytype = CFG$cp_keytype, ont = CFG$cp_ont,
-    output_prefix = CFG$cp_output_prefix,
-    log2fc_col = CFG$log2fc_col, padj_col = CFG$padj_col, gene_col = CFG$label_col,
-    filter_log2fc = CFG$filter_log2fc, padj_thresh = CFG$cp_ora_padj_thresh,
-    pvalue_cutoff = CFG$cp_ora_pvalue_cutoff,
-    simplify = CFG$cp_ora_simplify, simplify_cutoff = CFG$cp_ora_simplify_cutoff,
+    orgdb = "org.Hs.eg.db", keytype = "SYMBOL", ont = "BP",
+    output_prefix,
+    log2fc_col = "avg_log2FC", padj_col = "p_val_adj", gene_col = "gene",
+    filter_log2fc = 0.25, padj_thresh = 0.05,
+    pvalue_cutoff = 0.05,
+    simplify = TRUE, simplify_cutoff = 0.7,
     write_tsv = TRUE, write_xlsx = TRUE, make_plots = TRUE,
-    show_n = CFG$cp_show_n, res = CFG$cp_res,
-    verbose = CFG$verbose
+    show_n = 20, res = 600,
+    verbose = TRUE
 ) {
 
   if (is.list(de_results) && !is.data.frame(de_results) && "combined" %in% names(de_results)) {
@@ -534,13 +508,13 @@ run_gsea_go <- function(
 #' @export
 RunClusterProfilerGSEA <- function(
     de_results,
-    orgdb = CFG$cp_orgdb, keytype = CFG$cp_keytype, ont = CFG$cp_ont,
-    output_prefix = CFG$cp_output_prefix,
-    rank_metric = CFG$log2fc_col, gene_col = CFG$label_col,
-    pvalue_cutoff = CFG$cp_gsea_pvalue_cutoff, seed = CFG$cp_gsea_seed,
+    orgdb = "org.Hs.eg.db", keytype = "SYMBOL", ont = "BP",
+    output_prefix,
+    rank_metric = "avg_log2FC", gene_col = "gene",
+    pvalue_cutoff = 0.05, seed = 123,
     write_tsv = TRUE, write_xlsx = TRUE, make_plots = TRUE,
-    show_n = CFG$cp_show_n, res = CFG$cp_res,
-    verbose = CFG$verbose
+    show_n = 20, res = 600,
+    verbose = TRUE
 ) {
 
   if (is.list(de_results) && !is.data.frame(de_results) && "combined" %in% names(de_results)) {
@@ -688,10 +662,10 @@ RunClusterProfilerGSEA <- function(
 #' @export
 LoadAndPlotORA <- function(
     comparison, cell_type, direction = c("up", "down"),
-    output_prefix = CFG$cp_output_prefix, ont = CFG$cp_ont,
+    output_prefix, ont = "BP",
     format = c("tsv", "xlsx"),
-    plot_title = NULL, show_n = CFG$cp_show_n,
-    save = FALSE, filename_prefix = NULL, height = NULL, width = NULL, res = CFG$cp_res
+    plot_title = NULL, show_n = 20,
+    save = FALSE, filename_prefix = NULL, height = NULL, width = NULL, res = 600
 ) {
 
   direction <- match.arg(direction)
@@ -774,10 +748,10 @@ LoadAndPlotORA <- function(
 #' @export
 LoadAndPlotGSEA <- function(
     comparison, cell_type,
-    output_prefix = CFG$cp_output_prefix, ont = CFG$cp_ont,
+    output_prefix, ont = "BP",
     format = c("tsv", "xlsx"),
-    plot_title = NULL, show_n = CFG$cp_show_n,
-    save = FALSE, filename = NULL, height = NULL, width = NULL, res = CFG$cp_res
+    plot_title = NULL, show_n = 20,
+    save = FALSE, filename = NULL, height = NULL, width = NULL, res = 600
 ) {
 
   format <- match.arg(format)
@@ -838,7 +812,7 @@ LoadAndPlotGSEA <- function(
 
 #' List available clusterProfiler GSEA result files under an output_prefix
 #' @export
-list_gsea_cp_results <- function(output_prefix = CFG$cp_output_prefix, ont = CFG$cp_ont) {
+list_gsea_cp_results <- function(output_prefix, ont = "BP") {
 
   tag <- sprintf("GO%s_gsea", ont)
 
@@ -858,7 +832,7 @@ list_gsea_cp_results <- function(output_prefix = CFG$cp_output_prefix, ont = CFG
 
 #' List available clusterProfiler ORA result files under an output_prefix
 #' @export
-list_ora_results <- function(output_prefix = CFG$cp_output_prefix, ont = CFG$cp_ont) {
+list_ora_results <- function(output_prefix, ont = "BP") {
 
   files <- list.files(
     output_prefix, pattern = paste0("__GO", ont, "_(up|down)__results\\.tsv$"),
@@ -874,22 +848,3 @@ list_ora_results <- function(output_prefix = CFG$cp_output_prefix, ont = CFG$cp_
     direction  = direction
   )
 }
-
-
-# =============================================================================
-# END OF CLUSTERPROFILER PIPELINE DEFINITIONS
-#
-# Example usage (run right after DE_fgsea_pipeline.R):
-#
-#   de_results   <- RunDE()
-#   ora_results  <- RunClusterProfilerORA(de_results)
-#   gsea_results <- RunClusterProfilerGSEA(de_results)
-#
-# Re-plot from disk later:
-#
-#   LoadAndPlotORA(comparison = "disease1_vs_control", cell_type = "Tcell",
-#                  direction = "up", show_n = 15)
-#
-#   LoadAndPlotGSEA(comparison = "disease1_vs_control", cell_type = "Tcell",
-#                   show_n = 15)
-# =============================================================================

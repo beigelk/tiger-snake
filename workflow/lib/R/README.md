@@ -7,7 +7,8 @@ source(file.path(smk@scriptdir, "..", "..", "..", "lib", "R", "de.R"))
 ```
 
 after `snake_init()`, which loads snake-core's `log_message()`,
-`write_table()` and `plot_pdf_and_png()`.
+`write_table()` and `plot_pdf_and_png()`. Each file loads the packages it
+uses (tidyverse, ggrepel, ...).
 
 | File | What it holds | Was |
 |---|---|---|
@@ -19,10 +20,15 @@ after `snake_init()`, which loads snake-core's `log_message()`,
 | `pseudobulk.R` | `RunPairwisePseudobulkDE()` (edgeR/DESeq2, covariates) | `utils/pseudobulk.R`, `dev/tcell_pseudobulk.R` |
 | `pseudobulk_clone.R` | `RunPairwiseCloneSizePseudobulkDE()` | `utils/pseudobulk_clone.R` |
 | `chord.R` | `CompileDEResults()`, `RunChordDE()`, chord diagrams | `utils/de_chord.R` |
+| `subset.R` | `subset_seurat()` and its filters (analysis subset_info) | `utils_seurat.R` (dev-kb) |
+| `composition.R` | `composition_test()` (PERMANOVA, sccomp), `run_propeller()` | `analysis/cell_type_compositon.R`, `make_proportion_plots.R` |
+| `clusterprofiler.R` | `RunClusterProfilerORA()`, `RunClusterProfilerGSEA()` | `dev/bcells_clusters_profiler.R` |
+| `coupling.R` | `celltype_coupling()` | `dev/celltype_correlation.R` (`tfh_bcell_coupling()`) |
 
 The old copies of these functions in `dev/bcells*.R` and the `CFG` list
 wrappers (`RunDE()`, `RunFgsea()`, `RunPseudobulkDE()`,
-`RunCloneSizePseudobulkDE()`, `RunChord()`) are gone: the rules pass the
+`RunCloneSizePseudobulkDE()`, `RunChord()`, the clusterProfiler `CFG$cp_*`
+fields) are gone: the rules pass the
 config values as arguments. The DE, pseudobulk and clone-size functions all
 write `<prefix>/<comparison>/<cell_type>/<comparison>__<cell_type>__results_{raw,filtered}`,
 so the fgsea, volcano and chord functions read any of them.

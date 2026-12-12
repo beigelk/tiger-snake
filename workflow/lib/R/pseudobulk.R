@@ -16,6 +16,10 @@
 #   source(file.path(smk@scriptdir, "..", "..", "..", "lib", "R", "pseudobulk.R"))
 ###############################################################################
 
+suppressPackageStartupMessages({
+  library(tidyverse)
+})
+
 .pb_null <- function(x, y) if (is.null(x)) y else x
 
 

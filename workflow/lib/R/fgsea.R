@@ -16,24 +16,43 @@
 #   source(file.path(smk@scriptdir, "..", "..", "..", "lib", "R", "fgsea.R"))
 ###############################################################################
 
+suppressPackageStartupMessages({
+  library(tidyverse)
+  library(ggtext)
+})
+
 # =============================================================================
 # fgsea pathway analysis + lollipop plotting
 # =============================================================================
 
 #' Retrieve MSigDB gene sets formatted for fgsea
+#'
+#' @param species,category,subcategory msigdbr species and collection ("H",
+#'   "C2" with "CP:KEGG", "C5" with "GO:BP", ...).
+#' @param gmt Optional GMT file; when given, msigdbr is not used.
+#' @return Named list of gene vectors.
 #' @export
 get_msigdb_pathways <- function(
-    species = "Homo sapiens", category = "H", subcategory = NULL
+    species = "Homo sapiens", category = "H", subcategory = NULL, gmt = NULL
 ) {
+
+  # A GMT file (e.g. downloaded once from MSigDB) avoids any download at run time
+  if (!is.null(gmt)) {
+    pathways <- fgsea::gmtPathways(gmt)
+    log_message(sprintf("Read %d pathways from %s", length(pathways), gmt), level = "INFO")
+    return(pathways)
+  }
 
   if (!requireNamespace("msigdbr", quietly = TRUE)) stop("The 'msigdbr' package is required.")
 
   msig_df <- tryCatch({
-
-    msigdbr::msigdbr(species = species, category = category, subcategory = subcategory)
-
+    # msigdbr >= 10 renamed category/subcategory to collection/subcollection
+    if (utils::packageVersion("msigdbr") >= "10.0.0") {
+      msigdbr::msigdbr(species = species, collection = category, subcollection = subcategory)
+    } else {
+      msigdbr::msigdbr(species = species, category = category, subcategory = subcategory)
+    }
   }, error = function(e) {
-
     log_message(sprintf("Could not retrieve MSigDB gene sets: %s", conditionMessage(e)), level = "ERROR")
     stop(e)
   })

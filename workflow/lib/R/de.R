@@ -18,6 +18,11 @@
 #   source(file.path(smk@scriptdir, "..", "..", "..", "lib", "R", "de.R"))
 ###############################################################################
 
+suppressPackageStartupMessages({
+  library(tidyverse)
+  library(ggrepel)
+})
+
 # =============================================================================
 # Volcano plotting
 # =============================================================================
@@ -324,6 +329,9 @@ list_de_results <- function(output_prefix) {
 #' cell type. Every setting is an argument (the old CFG list and RunDE()
 #' wrapper are gone; the de_sc rule passes the config values).
 #'
+#' @param comparison_prefix Prefix of every comparison name, e.g. "CD8_" when the
+#'   object was split by another column first (the clone-size DE names its
+#'   comparisons the same way). Default "".
 #' @export
 RunPairwiseDE <- function(
     seurat_obj, celltype_col, condition_col, output_prefix,
@@ -336,7 +344,7 @@ RunPairwiseDE <- function(
     volcano_label_thresh = NULL, volcano_top_n_labels = 10,
     volcano_xlims = NULL, volcano_ylims = NULL,
     volcano_height = 5, volcano_width = 6, volcano_res = 600,
-    verbose = TRUE
+    comparison_prefix = "", verbose = TRUE
 ) {
 
   if (!requireNamespace("Seurat", quietly = TRUE)) stop("The 'Seurat' package is required.")
@@ -443,7 +451,7 @@ RunPairwiseDE <- function(
 
       lower_lv  <- pair[1]
       higher_lv <- pair[2]
-      comp_name <- sprintf("%s_vs_%s", higher_lv, lower_lv)
+      comp_name <- sprintf("%s%s_vs_%s", comparison_prefix, higher_lv, lower_lv)
 
       condition_values <- ct_subset@meta.data[[condition_col]]
       n1 <- sum(condition_values == higher_lv, na.rm = TRUE)

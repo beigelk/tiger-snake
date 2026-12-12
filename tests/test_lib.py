@@ -68,3 +68,32 @@ def test_plain_supplementary_table(tmp_path):
     pd.DataFrame({"Subject": ["C1", "C2"], "Batch": ["a", "b"]}).to_csv(f, sep="\t", index=False)
     df = samples.read_supplementary({"file": str(f), "id_column": "Subject"})
     assert list(df.columns) == ["ID", "Batch"]
+
+
+class _Paths:
+    """Stand-in for snake_core ProjectPaths: results under /out."""
+
+    def result(self, *parts):
+        return os.path.join("/out", *parts)
+
+
+def test_analyses_units_and_ids(synthetic):
+    from tiger_snake.analyses import Analyses
+
+    an = Analyses(synthetic, _Paths())
+    assert an.ids() == ["MAIN_ALL", "MAIN_TCR"]
+    assert an.objects["MAIN_TCR"]["source"] == "MAIN_ALL"
+    assert an.objects["MAIN_ALL"]["subset_info"] == []  # {col: null} is no rule
+    sc = an.unit("sc", "MAIN_TCR", "Clone_size__Synth_labels__by_Group")
+    assert sc["condition_levels"] == ["Single", "Large"] and sc["group_by"] == "Group"
+    fg = [u["id"] for _, u in an.each("fgsea")]
+    assert "pseudobulk__Group__Synth_celltype_level_1__synthetic" in fg
+    assert any(i.startswith("clone_size__") for i in fg)
+    assert an.de_combined("sc", "MAIN_ALL", "x").endswith("de_sc/MAIN_ALL/x/tables/de_results_combined.tsv")
+
+
+def test_analyses_need_all():
+    from tiger_snake.analyses import Analyses
+
+    with pytest.raises(ValueError, match="no ALL entry"):
+        Analyses({"analyses": {"A": {"TCR": {}}}}, _Paths())

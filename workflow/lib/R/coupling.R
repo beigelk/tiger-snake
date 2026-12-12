@@ -1,23 +1,26 @@
-# =============================================================================
-# tfh_bcell_coupling()
+###############################################################################
+# File:     coupling.R
+# Purpose:  Per-sample coupling of two cell populations between two groups
 #
-# Question: is a lower fraction of a T-cell population (e.g. Tfh or naive CD4 T)
-# accompanied by a lower fraction of a B-cell population (e.g. switched memory B)
-# in disease compared with control?
+# Description:
+#   From dev/celltype_correlation.R. tfh_bcell_coupling() is now
+#   celltype_coupling(): the predictor and outcome populations and their
+#   lineage denominators are arguments, so it works for any pair (Tfh and
+#   switched memory B was the first use).
 #
-# One row per SAMPLE (never per cell). Each fraction uses its own lineage
-# denominator (predictor / CD4 T cells, outcome / B cells), so the two
-# variables do not share a denominator.
+#   Model: logit(outcome fraction) ~ centred logit(predictor fraction) * group
+#   [+ covariates], one row per sample. Reports slopes per group, their
+#   difference (with a permutation test), the group gap at -1/0/+1 SD,
+#   Spearman correlation per group (bootstrap CI), leave-one-out influence, a
+#   two-panel figure and a results paragraph.
 #
-# Model:  logit(outcome fraction) ~ centered logit(predictor fraction) * group
-#                                   [+ covariates]
-#
-# Reports: slope per group, slope difference (interaction), permutation test of
-# the interaction, group gap at the average predictor level and at -1 SD / +1 SD,
-# Spearman correlation per group (bootstrap CI), leave-one-out influence check,
-# "does the predictor explain the group difference" comparison, a two-panel
-# figure, and an auto-written results paragraph.
-# =============================================================================
+# Usage (after snake_init()):
+#   source(file.path(smk@scriptdir, "..", "..", "..", "lib", "R", "coupling.R"))
+###############################################################################
+
+suppressPackageStartupMessages({
+  library(patchwork)
+})
 
 suppressPackageStartupMessages({
   library(dplyr)
@@ -105,7 +108,13 @@ suppressPackageStartupMessages({
 # =============================================================================
 # MAIN FUNCTION
 # =============================================================================
-tfh_bcell_coupling <- function(
+#' Coupling of a predictor and an outcome population between two groups
+#'
+#' See the file header for the model. Every label argument is a character
+#' vector of values in cell_type_col.
+#'
+#' @return Invisibly: tables, fit, plot, plot_scatter, plot_gap, paragraph.
+celltype_coupling <- function(
   data,                     # Seurat object OR cell-level metadata data.frame
   sample_col,               # column: sample / subject ID
   group_col,                # column: disease vs control
@@ -458,63 +467,3 @@ tfh_bcell_coupling <- function(
   invisible(list(tables = tables, fit = fit, plot = p_combined,
                  plot_scatter = p_scatter, plot_gap = p_gap, paragraph = paragraph))
 }
-
-# =============================================================================
-# EXAMPLE
-# =============================================================================
-# source("tfh_bcell_coupling.R")
-#
-# res <- tfh_bcell_coupling(
-#   data                  = seurat_obj,
-#   sample_col            = "sample_id",
-#   group_col             = "group",
-#   cell_type_col         = "cell_type",
-#   control_level         = "control",
-#   disease_level         = "disease",
-#   predictor_labels      = "Tfh",
-#   predictor_denominator = c("Naive CD4 T", "Tfh", "Th1", "Th2", "Th17", "Treg"),  # all CD4 T labels
-#   outcome_labels        = "Switched memory B",
-#   outcome_denominator   = c("Naive B", "Switched memory B", "Unswitched memory B"), # all B labels
-#   predictor_name        = "Tfh",
-#   outcome_name          = "switched memory B",
-#   covariates            = NULL,        # e.g. c("age", "sex", "batch")
-#   test_name             = "Tfh_vs_SwMemB"
-# )
-#
-# res$plot         # figure
-# res$paragraph    # text
-# res$tables$slopes
-#
-# # Same analysis for naive CD4 T cells (then correct across the two predictors):
-# res_naive <- tfh_bcell_coupling(..., predictor_labels = "Naive CD4 T",
-#                                 predictor_name = "naive CD4 T", test_name = "NaiveCD4_vs_SwMemB")
-res <- tfh_bcell_coupling(
-  data                  = seurat_obj,
-  sample_col            = "sample.name",
-  group_col             = "Condition",
-  cell_type_col         = "Monaco_celltype_level_4",
-  control_level         = "22q11.2DS NP",
-  disease_level         = "22q11.2DS SCZ",
-  predictor_labels      = "Follicular helper T cells",
-  predictor_denominator = c("Naive CD4 T cells", "Th1 cells", "Th1/Th17 cells", "Th17 cells", "Th2 cells", "Terminal effector CD4 T cells", "Follicular helper T cells", "T regulatory cells"),
-  outcome_labels        = "Switched memory B cells",
-  outcome_denominator   = c("Naive B cells",  "Non-switched memory B cells", "Switched memory B cells", "Exhausted B cells", "Plasmablasts"),
-  predictor_name        = "Follicular helper T cells",
-  outcome_name          = "Switched memory B cells",
-  covariates            = NULL,
-  test_name             = "Tfh_vs_SwMemB__22q11.2DS_SCZ__v__22q11.2DS_NP"
-)
-
-plot_pdf_and_png(
-    res$plot,
-    file = paste0("BCELL_ANALYSIS_v3.5", "__", "Tfh_vs_SwMemB__22q11.2DS_SCZ__v__22q11.2DS_NP"),
-    width = 12,
-    height = 6
-
-)
-res$paragraph    # text
-res$tables$slopes
-
-# Same analysis for naive CD4 T cells (then correct across the two predictors):
-res_naive <- tfh_bcell_coupling(..., predictor_labels = "Naive CD4 T",
-                                predictor_name = "naive CD4 T", test_name = "NaiveCD4_vs_SwMemB")

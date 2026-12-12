@@ -26,7 +26,7 @@ properties:
   modules:
     type: array
     items: {type: string, enum: [setup, preprocess, integrate, annotate, repertoire, analysis, visualization, custom, report]}
-    default: [setup, preprocess, integrate, annotate]
+    default: [setup, preprocess, integrate, annotate, analysis]
     description: Modules to run. They always run in pipeline order, and each needs the ones before it (see MODULE_NEEDS in workflow/Snakefile).
 
   software:
@@ -214,3 +214,93 @@ properties:
         items: {type: string}
         default: []
         description: "Columns to draw UMAPs of after annotation (default: <label_prefix>_labels)"
+
+  # -- ANALYSIS ---------------------------------------------------------------
+  analysis:
+    type: object
+    default: {}
+    description: Settings shared by every analysis in `analyses`
+    properties:
+      de:
+        type: object
+        default: {}
+        properties:
+          assay: {type: string, default: RNA}
+          filter_log2fc: {type: number, default: 0.25, description: "|log2FC| above this in the filtered tables"}
+          filter_padj: {type: number, default: 0.05}
+          volcano_top_n_labels: {type: integer, default: 10}
+          write_xlsx: {type: boolean, default: true, description: "Also write .xlsx copies of every table"}
+      fgsea:
+        type: object
+        default: {}
+        properties:
+          species: {type: string, default: Homo sapiens}
+          collections:
+            type: object
+            default: {hallmark: {category: H}}
+            description: >
+              Gene-set collections by name: {category, subcategory} for msigdbr
+              (e.g. kegg: {category: C2, subcategory: "CP:KEGG"}) or {gmt: file}.
+              fgsea_info.collections picks from these names.
+            additionalProperties:
+              type: object
+              properties:
+                category: {type: string}
+                subcategory: {type: [string, "null"]}
+                gmt: {type: string}
+          min_size: {type: integer, default: 30}
+          max_size: {type: integer, default: 500}
+          padj_thresh: {type: number, default: 0.05}
+          top_n: {type: integer, default: 10, description: "Pathways shown per lollipop"}
+          write_xlsx: {type: boolean, default: true}
+      enrichment:
+        type: object
+        default: {}
+        properties:
+          orgdb: {type: string, default: org.Hs.eg.db}
+          keytype: {type: string, default: SYMBOL}
+          padj_thresh: {type: number, default: 0.05, description: "DE padj cut-off for the ORA gene lists"}
+          pvalue_cutoff: {type: number, default: 0.05}
+          simplify: {type: boolean, default: true}
+          simplify_cutoff: {type: number, default: 0.7}
+          show_n: {type: integer, default: 20}
+      composition:
+        type: object
+        default: {}
+        properties:
+          propeller_transform: {type: string, enum: [logit, asin], default: logit}
+          sccomp_cores: {type: integer, default: 4, description: "Threads (and Slurm CPUs) of composition_sccomp"}
+      coupling:
+        type: object
+        default: {}
+        description: Defaults of every coupling_info entry
+        properties:
+          min_cells: {type: integer, default: 50, description: "Min cells in each lineage denominator per sample"}
+          n_perm: {type: integer, default: 2000}
+          n_boot: {type: integer, default: 2000}
+
+  analyses:
+    type: object
+    default: {}
+    description: >
+      The earlier ANALYSES block with lower-case keys: analysis name, then
+      object type (ALL first; TCR and others start from ALL), each with
+      subset_info, diff_exp_info, pseudobulk_info and the optional
+      clone_size_info, fgsea_info, enrichment_info, composition_info,
+      coupling_info and trajectory_info lists. See the analysis README.
+    additionalProperties:
+      type: object
+      additionalProperties:
+        type: [object, "null"]
+        properties:
+          seurat_obj: {type: [string, "null"], description: "Kept from the earlier config; not used"}
+          subset_info: {type: [array, "null"]}
+          diff_exp_info: {type: [array, "null"]}
+          pseudobulk_info: {type: [array, "null"]}
+          clone_size_info: {type: [array, "null"]}
+          fgsea_info: {type: [array, "null"]}
+          enrichment_info: {type: [array, "null"]}
+          composition_info: {type: [array, "null"]}
+          coupling_info: {type: [array, "null"]}
+          trajectory_info: {type: [array, "null"]}
+        additionalProperties: false
