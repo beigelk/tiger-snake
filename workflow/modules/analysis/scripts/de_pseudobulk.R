@@ -41,7 +41,7 @@ res <- RunPairwisePseudobulkDE(
   output_prefix = smk@output$results, assay = s$assay, method = u$method,
   min_cells = u$min_cells, min_samples = u$min_samples,
   filter_log2fc = s$filter_log2fc, filter_padj = s$filter_padj,
-  write_xlsx = isTRUE(s$write_xlsx), volcano_top_n_labels = s$volcano_top_n_labels,
+  write_xlsx = isTRUE(s$write_xlsx), make_volcano = isTRUE(s$volcano), volcano_top_n_labels = s$volcano_top_n_labels,
   print_design = FALSE
 )
 combined <- if (is.null(res$combined)) data.frame() else res$combined

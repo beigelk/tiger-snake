@@ -240,6 +240,10 @@ def config(out):
             "de": {"write_xlsx": False},
             "fgsea": {"collections": {"synthetic": {"gmt": os.path.join(meta, "gene_sets.gmt")}}, "min_size": 5},
         },
+        "visualization": {
+            "umaps": [{"group_by": "Synth_labels", "split_by": "Group", "split_levels": ["Control", "SCZ"]},
+                      {"group_by": "Clone_size"}],
+        },
         "analyses": {
             "MAIN": {
                 "ALL": {
@@ -253,7 +257,8 @@ def config(out):
                                          "celltype_col": ["Synth_celltype_level_1"], "min_samples": 2, "min_cells": 5}],
                     "fgsea_info": [{"collections": ["synthetic"], "on": ["sc", "pseudobulk"]}],
                     "composition_info": [{"group_by": "Group", "celltype_col": ["Synth_labels"],
-                                          "method": ["propeller", "sccomp"], "remove_outliers": False}],
+                                          "method": ["propeller", "sccomp"], "remove_outliers": False,
+                                          "group_levels": ["Control", "CH22", "SCZ"]}],
                 },
                 "TCR": {
                     "subset_info": [{"col": "Clone_size", "criteria": "NA", "invert": True,

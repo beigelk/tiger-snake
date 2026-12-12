@@ -12,7 +12,7 @@ project:
 seed: 42
 debug: false                     # true: save each R job's Snakemake object under debug/
 
-modules: [setup, preprocess, integrate, annotate, analysis]
+modules: [setup, preprocess, integrate, annotate, analysis, visualization]
 
 # -- SOFTWARE -------------------------------------------------------------------
 software:
@@ -162,3 +162,14 @@ analyses:
           celltype_col: [Monaco_celltype_level_1, Monaco_celltype_level_2, Monaco_celltype_level_3, Monaco_celltype_level_4]
       pseudobulk_info:
         - {sample_col: [sample.name], meta_col: [Sex], group_by: [Genotype], celltype_col: [Monaco_celltype_level_1, Monaco_celltype_level_2, Monaco_celltype_level_3, Monaco_celltype_level_4]}
+
+# -- VISUALIZATION --------------------------------------------------------------
+visualization:
+  umaps:                         # drawn for every analysis object
+    - {group_by: Monaco_labels, split_by: Condition, split_levels: [Control, CH22]}
+    - {group_by: Monaco_labels, split_by: Full_Condition, split_levels: [CH22, CH22 + Psychosis]}
+    - {group_by: Clone_size}
+  volcano: {top_n_labels: 10, height: 5, width: 6}
+  heatmap: {top_n: 10, padj: 0.05}
+  combo: {top_n_pathways: 8, top_n_gene_labels: 30}
+  chords: {top_n: 20, directions: [positive, negative], which: raw}

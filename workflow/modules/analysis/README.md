@@ -32,7 +32,7 @@ OrgDb, ...). The code shared with other modules is in `workflow/lib/R`.
 | `clone_size_info` | `de_clone_size` | `celltype_col` | `clone_col` (default `Clone_size`), `clone_levels`, `condition_col`, `conditions`, `sample_col`, `method`, `min_cells`, `min_donors` |
 | `fgsea_info` | `fgsea` | DE job x collection | `collections` (names under `analysis.fgsea.collections`), `on` (`sc`, `pseudobulk`, `clone_size`; default all) |
 | `enrichment_info` | `enrichment_ora`, `enrichment_gsea` | DE job | `methods` (`ora`, `gsea`), `ont` (BP, MF, CC), `on` |
-| `composition_info` | `composition_sccomp`, `composition_propeller` | `celltype_col` | `group_by`, `sample_col`, `method`, `remove_outliers`, `group_col_orig` + `group_relevel` (recode first), `colors` |
+| `composition_info` | `composition_sccomp`, `composition_propeller` | `celltype_col` | `group_by`, `sample_col`, `method`, `remove_outliers`, `group_col_orig` + `group_relevel` (recode first), `group_levels` (plot order), `colors` |
 | `coupling_info` | `celltype_coupling` | entry | `name`, `group_col`, `cell_type_col`, `sample_col`, `control_level`, `disease_level`, `predictor_labels`, `predictor_denominator`, `outcome_labels`, `outcome_denominator`, `covariates`, ... (see `workflow/lib/R/coupling.R`) |
 | `trajectory_info` | `trajectory` | entry | `name`, `celltype_col`, `partition_file`, `root_celltypes`, `reduction`, `use_partition` |
 

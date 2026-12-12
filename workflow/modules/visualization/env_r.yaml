@@ -1,0 +1,26 @@
+# R software for the visualization module: Seurat plots, scCustomize dot
+# plots, pheatmap, ggpubr/rstatix boxplots, circlize chords, fgsea/msigdbr
+# for the pathway panels. Env and image: tiger-visualization-r.
+# R 4.5, as the analysis env (msigdbr >= 10: env_r.post.R adds msigdbdf).
+name: tiger-visualization-r
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - r-base=4.5
+  - r-seurat>=5.1
+  - r-seuratobject
+  - r-qs2
+  - r-tidyverse
+  - r-patchwork
+  - r-ggrepel
+  - r-ggtext
+  - r-ggpubr
+  - r-rstatix
+  - r-pheatmap
+  - r-circlize
+  - r-sccustomize
+  - r-openxlsx
+  - r-msigdbr
+  - bioconductor-fgsea

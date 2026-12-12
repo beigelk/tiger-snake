@@ -38,7 +38,7 @@ res <- RunPairwiseCloneSizePseudobulkDE(
   sample_col = u$sample_col, celltype_col = u$celltype_col, condition_col = u$condition_col,
   assay = s$assay, method = u$method, min_cells = u$min_cells, min_donors = u$min_donors,
   filter_log2fc = s$filter_log2fc, filter_padj = s$filter_padj,
-  write_xlsx = isTRUE(s$write_xlsx), volcano_top_n_labels = s$volcano_top_n_labels,
+  write_xlsx = isTRUE(s$write_xlsx), make_volcano = isTRUE(s$volcano), volcano_top_n_labels = s$volcano_top_n_labels,
   print_design = FALSE
 )
 combined <- if (is.null(res$combined)) data.frame() else res$combined

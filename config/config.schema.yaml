@@ -26,7 +26,7 @@ properties:
   modules:
     type: array
     items: {type: string, enum: [setup, preprocess, integrate, annotate, repertoire, analysis, visualization, custom, report]}
-    default: [setup, preprocess, integrate, annotate, analysis]
+    default: [setup, preprocess, integrate, annotate, analysis, visualization]
     description: Modules to run. They always run in pipeline order, and each needs the ones before it (see MODULE_NEEDS in workflow/Snakefile).
 
   software:
@@ -230,6 +230,7 @@ properties:
           filter_padj: {type: number, default: 0.05}
           volcano_top_n_labels: {type: integer, default: 10}
           write_xlsx: {type: boolean, default: true, description: "Also write .xlsx copies of every table"}
+          volcano: {type: boolean, default: false, description: "Draw volcano plots here too (visualization.volcano_plots draws them anyway)"}
       fgsea:
         type: object
         default: {}
@@ -253,6 +254,7 @@ properties:
           padj_thresh: {type: number, default: 0.05}
           top_n: {type: integer, default: 10, description: "Pathways shown per lollipop"}
           write_xlsx: {type: boolean, default: true}
+          plots: {type: boolean, default: false, description: "Draw lollipops here too (visualization.fgsea_plots draws them anyway)"}
       enrichment:
         type: object
         default: {}
@@ -304,3 +306,72 @@ properties:
           coupling_info: {type: [array, "null"]}
           trajectory_info: {type: [array, "null"]}
         additionalProperties: false
+
+  # -- VISUALIZATION ------------------------------------------------------------
+  visualization:
+    type: object
+    default: {}
+    properties:
+      umaps:
+        type: array
+        default: []
+        description: >
+          UMAPs drawn for every analysis object: {group_by, split_by,
+          split_levels, colors}. A column an object lacks is skipped.
+        items:
+          type: object
+          required: [group_by]
+          properties:
+            group_by: {type: string}
+            split_by: {type: [string, "null"]}
+            split_levels: {type: [array, "null"]}
+            colors: {type: [array, "null"]}
+      proportion:
+        type: object
+        default: {}
+        properties:
+          height: {type: number, default: 6}
+          width: {type: number, default: 12}
+      genelist:
+        type: object
+        default: {}
+        properties:
+          height: {type: number, default: 5}
+          width: {type: number, default: 12}
+      heatmap:
+        type: object
+        default: {}
+        properties:
+          top_n: {type: integer, default: 10, description: "Up genes per cell type"}
+          padj: {type: number, default: 0.05}
+      volcano:
+        type: object
+        default: {}
+        properties:
+          top_n_labels: {type: integer, default: 10}
+          xlims: {type: [array, "null"], default: null}
+          ylims: {type: [array, "null"], default: null}
+          height: {type: number, default: 5}
+          width: {type: number, default: 6}
+      fgsea:
+        type: object
+        default: {}
+        properties:
+          top_n: {type: integer, default: 10}
+          height: {type: [number, "null"], default: null}
+          width: {type: [number, "null"], default: null}
+      combo:
+        type: object
+        default: {}
+        properties:
+          top_n_pathways: {type: integer, default: 8}
+          top_n_gene_labels: {type: integer, default: 30}
+      chords:
+        type: object
+        default: {}
+        properties:
+          top_n: {type: integer, default: 20}
+          directions: {type: array, default: [positive, negative]}
+          which: {type: string, enum: [raw, filtered], default: raw}
+          height: {type: number, default: 10}
+          width: {type: number, default: 10}

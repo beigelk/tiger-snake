@@ -156,6 +156,7 @@ class Analyses:
                     "remove_outliers": e.get("remove_outliers", True),
                     "group_relevel": e.get("group_relevel"), "group_col_orig": e.get("group_col_orig"),
                     "colors": _as_list(e.get("colors")) or None,
+                    "group_levels": _as_list(e.get("group_levels")) or None,
                 })
         add("composition", comp)
 
@@ -195,3 +196,22 @@ class Analyses:
     def de_combined(self, kind, aid, uid):
         """The combined table of one DE unit (every comparison and cell type)."""
         return self.P.result("analysis", f"de_{kind}", aid, uid, "tables", "de_results_combined.tsv")
+
+    # -- visualization ------------------------------------------------------------
+    def de_views(self):
+        """``(analysis id, '<kind>__<unit id>')`` for every DE unit (volcano, heatmap)."""
+        return [(aid, f"{kind}__{u['id']}") for kind in DE_KINDS for aid, u in self.each(kind)]
+
+    def de_view(self, aid, view):
+        """``(kind, unit)`` of a ``<kind>__<unit id>`` view."""
+        kind, uid = view.split("__", 1)
+        return kind, self.unit(kind, aid, uid)
+
+    def chord_views(self):
+        """DE views drawn as chord diagrams: clone-size DE, and single-cell DE split by a group_by column."""
+        return [(aid, v) for aid, v in self.de_views()
+                if v.startswith("clone_size__") or (v.startswith("sc__") and self.de_view(aid, v)[1]["group_by"])]
+
+    def genelist_views(self):
+        """``(analysis id, sc unit id)`` of single-cell DE units with examine_genes."""
+        return [(aid, u["id"]) for aid, u in self.each("sc") if u["examine_genes"]]

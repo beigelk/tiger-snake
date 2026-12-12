@@ -345,9 +345,9 @@ RunPairwiseCloneSizePseudobulkDE <- function(
         n_run <- n_run + 1
         lg(sprintf("%s: %d genes tested.", tag, nrow(de_res)), "DONE")
 
-        out_dir <- file.path(output_prefix, comp_name, ct)
+        out_dir <- file.path(output_prefix, comp_name, gsub(" |/", "_", ct))   # same folder names as RunPairwiseDE()
         dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
-        file_prefix <- paste(comp_name, ct, sep = "__")
+        file_prefix <- paste(comp_name, gsub(" |/", "_", ct), sep = "__")
 
         if (write_tsv || write_xlsx)
           write_table(de_res, file.path(out_dir, paste0(file_prefix, "__results_raw")),

@@ -50,7 +50,7 @@ run_one <- function(obj, prefix) {
     condition_levels = lv, output_prefix = smk@output$results, comparison_prefix = prefix,
     assay = s$assay, test.use = u$test_use, min_cells = u$min_cells, latent.vars = u$latent_vars,
     filter_log2fc = s$filter_log2fc, filter_padj = s$filter_padj,
-    write_xlsx = isTRUE(s$write_xlsx), volcano_top_n_labels = s$volcano_top_n_labels
+    write_xlsx = isTRUE(s$write_xlsx), make_volcano = isTRUE(s$volcano), volcano_top_n_labels = s$volcano_top_n_labels
   )
   res$combined
 }

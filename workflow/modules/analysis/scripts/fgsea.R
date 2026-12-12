@@ -39,7 +39,8 @@ if (nrow(de) == 0) {
   res <- RunFgseaDE(
     de_results = de, pathways = pathways, pathway_name = p$collection$name,
     output_prefix = smk@output$results, min_size = p$fgsea$min_size, max_size = p$fgsea$max_size,
-    padj_thresh = p$fgsea$padj_thresh, top_n = p$fgsea$top_n, write_xlsx = isTRUE(p$fgsea$write_xlsx)
+    padj_thresh = p$fgsea$padj_thresh, top_n = p$fgsea$top_n, write_xlsx = isTRUE(p$fgsea$write_xlsx),
+    make_plots = isTRUE(p$fgsea$plots)
   )
   if (!is.null(res$combined) && nrow(res$combined) > 0) {
     combined <- res$combined
