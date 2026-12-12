@@ -9,6 +9,7 @@ data/
 
 # Tests
 tests/data/
+tests/data_dry/
 __pycache__/
 *.pyc
 .pytest_cache/

@@ -7,8 +7,8 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-python tests/make_synthetic.py --out tests/data --cells 40
+python tests/make_synthetic.py --out tests/data_dry --cells 40
 python -m pytest -q tests/test_lib.py core/tests
 python core/bin/update_rule_docs.py workflow/modules --check
-snakemake -s workflow/Snakefile --configfile tests/data/config_synthetic.yaml -n --cores 1 -q
+snakemake -s workflow/Snakefile --configfile tests/data_dry/config_synthetic.yaml -n --cores 1 -q
 echo "All tests passed"

@@ -1,97 +1,194 @@
 # tiger-snake
 
-## Overview
+**T**CR-seq, **i**mmune cell annotation, **g**ene expression, **e**pitope
+annotation and **r**epertoires of clones: a Snakemake pipeline for 10x
+Genomics 5' single-cell RNA + TCR data, from Cell Ranger filtered matrices
+and contigs to annotated cells, clonotypes and epitopes, differential
+expression, gene sets, composition, figures and a report.
 
-Pipeline for analysis of single cell sequencing data of RNA and T-cell receptors, examining TCR-seq (t), immune cell annotation (i), gene expression (g), epitope annotation (e), and repertoires of clones (r).
-
----
+It is built on [snake-core](../snake-core) (in `core/`), the shared base of
+the serpentarium pipelines (rat-snake and sunbeam-snake use the same core):
+the controller, logging, output paths, software modes, R script set-up and
+the report builder.
 
 ## Modules
 
-The Snakefile reads from the input configuration file (config template: [config/config.yaml](config/config.yaml)).
+They run in this order; each needs the ones before it (see `MODULE_NEEDS`
+in `workflow/Snakefile`).
 
-### `processing`
-The `processing` module prepares single cell RNA-seq data for analysis in the following steps:
-1. make individual Seurat objects of samples
-1. filter and process individual sample Seurat objects
+| Module | What it does |
+|---|---|
+| [setup](workflow/modules/setup/README.md) | Copies the config, matches h5 files and TCR contigs to the sample tables, gives every sample a status, stages the inputs |
+| [preprocess](workflow/modules/preprocess/README.md) | Seurat object per sample, QC filtering, normalisation and clustering |
+| [integrate](workflow/modules/integrate/README.md) | Merge, Harmony, clusters and UMAP |
+| [annotate](workflow/modules/annotate/README.md) | SingleR labels, cell-type levels, sample metadata, scRepertoire clonotypes and clone sizes |
+| [repertoire](workflow/modules/repertoire/README.md) | Clone-size plots, clonal overlap, Trex embedding, epitope calls, tables and figures |
+| [analysis](workflow/modules/analysis/README.md) | Per `analyses` entry: subsets, single-cell / pseudobulk / clone-size DE, fgsea, clusterProfiler, composition (sccomp, propeller), coupling, trajectory |
+| [visualization](workflow/modules/visualization/README.md) | UMAPs, proportions, gene-list dot plots, DE heatmaps, volcanos, fgsea lollipops, pathway + volcano panels, chord diagrams |
+| [custom](workflow/modules/custom/README.md) | Your own R scripts on a pipeline object, with logging and an env (optional) |
+| [report](workflow/modules/report/README.md) | One report of figures and tables as HTML, Word and Notion-ready Word |
 
-### `integration`
-The `integration` module prepares single cell RNA-seq data for analysis in the following steps:
-1. merge together individual Seurat objects
-2. run integration (using Harmony) on merged Seurat object
+`modules` in the config turns modules on and off (e.g. stop after
+`annotate`). The analyses (subsets and the jobs run on each) are described
+in the `analyses` block, in the format of the earlier `ANALYSES` config; see
+the [analysis README](workflow/modules/analysis/README.md). An analysis can
+also start from the repertoire module's epitope object
+(`seurat_obj: epitope_editdist2`), e.g. to compare Self-Ag and CMV cells.
 
-### `annotation`
-The `annotation` module performs the following annotations of the Seurat object:
-1. run SingleR to annotate the Seurat object
-2. add new metadata from input sample sheet
-3. relevel cell types (so they will plot in a certain order)
-4. add SingleR, metadata, and cell type releveling info to Seurat object
-5. add TCR data to Seurat object
+## Getting the code
 
-### `analysis`
-The `analysis` module performs the following analyses of the Seurat object:
-1. differential expression
-2. Chi-square tests
-3. TCR epitope annotation
-4. TCR clontype overlap analysis
+The pipeline needs its `core/` submodule.
 
----
-
-## Environment set up
-The environment set up for `tiger-snake` is a conda environment with [Snakemake (v9.17.2)](https://snakemake.readthedocs.io/en/v9.17.2/) installed.
-
-The `tiger-snake` pipeline is configured to set up the conda environment in `snakemake/envs/conda_setup.sh` (which is souced when running the main controller script, `tiger-snake.sh`).
-
-In the conda set up file (`[snakemake/envs/conda_setup.sh]`), the versions of Snakemake and Nextflow can be changed if different versions of the software are desired.
-
----
-
-## Pipeline execution
-
-### Example command
-
-The pipeline can be run by invoking the main bash script, [tiger-snake.sh](tiger-snake.sh).
+### From GitHub
 
 ```bash
-bash tiger-snake.sh \
-  --config config/config.yaml \
-  --runtype dry-run \
-  --executor slurm
+git clone --recurse-submodules -b restructure https://github.com/beigelk/tiger-snake.git
 ```
 
-### Arguments
+### From the git bundles
 
-The main controller script is `tiger-snake.sh`. The following argument options are:
+`tiger-snake.bundle` and `snake-core.bundle` are git repositories in one
+file each, history included (`dev-kb` and `restructure`). In your existing
+tiger-snake clone:
 
-| Flag | Required? | Description | Options |
-|------|:----------:|-------------|---------|
-| **`--config, -c`** | ✓  | Path to [config file](config/config.yaml) | — |
-| **`--runtype, -r`** | ✓  | How Snakemake is invoked | `run`<br>`dry-run` |
-| **`--executor, -e`** | ✓  | Executor/profile mode | `slurm`<br>`local` |
+```bash
+git fetch /path/to/tiger-snake.bundle restructure:restructure
+git checkout restructure
+git config submodule.core.url /path/to/snake-core.bundle
+git -c protocol.file.allow=always submodule update --init   # git blocks local submodules otherwise
+```
 
-**Detailed explanation of flags:**
+To push: `git push -u origin restructure`. `.gitmodules` uses the relative
+URL `../snake-core.git`, so on GitHub the submodule resolves to the
+`snake-core` repo next to `tiger-snake`; then
+`git config --unset submodule.core.url`.
 
-- **`--config, -c`** *(required)*: Path to config file (see [config/config.yaml](config/config.yaml) for the required structure)
+## Set up (once)
 
-- **`--runtype, -r`** *(required)*: How Snakemake is invoked
-  - `runtype` — executes normally
-  - `dry-run` — passes `--dry-run` flag to Snakemake
+```bash
+bash envs/create_module_envs.sh       # one conda env per module env file (tiger-annotate-r, ...)
+```
 
-- **`--executor, -e`** *(required)*: Executor mode / profile selection
-  - `slurm` — enables slurm executor with slurm directives
-  - `local` — runs pipeline on the local machine
+The env that runs Snakemake itself is created by the controller the first
+time it runs (`envs/conda_setup.sh`). Some R packages are not on conda and
+are installed after the env is built by the module's `env_r.post.R`: Trex
+(repertoire, from GitHub), cmdstanr and msigdbdf (analysis, from
+r-universe), msigdbdf (visualization). Those need internet once; on a
+server that blocks downloads, use GMT files for the gene sets and install
+Trex from a copy of its repository (`R CMD INSTALL Trex/` with the env's R).
 
----
+## Run
 
-## Development
+```bash
+cp config/config.yaml config/my_project.yaml       # then edit it
+bash tiger-snake.sh -c config/my_project.yaml               # dry run (default)
+bash tiger-snake.sh -c config/my_project.yaml -r run        # run here
+bash tiger-snake.sh -c config/my_project.yaml -r run -e slurm
+bash tiger-snake.sh -c config/my_project.yaml -r run -- --until annotate_object   # anything after -- goes to snakemake
+bash tiger-snake.sh -c config/my_project.yaml -r jobs       # this project's Slurm jobs
+```
 
-The `tiger-snake` pipeline is still being developed.
+With `-e slurm` each job is named `<rule>.<wildcards>.tiger-snake_<project>`
+(e.g. `make_seurat.22q.C101.tiger-snake_22q_5prime_V4`); memory and time per
+rule are in `profiles/slurm/config.yaml`. Each job's Slurm log is under
+`.snakemake/slurm_logs/`.
 
-### Software versions used for development and testing
+Every option is in `config/config.yaml` (the 22q 5' project's values) and
+described, with its default, in `config/config.schema.yaml`; the config is
+checked against the schema at start-up.
 
-#### Base software
+Outputs go to `{output_root}/{name}_{version}/`:
 
-- Snakemake v9.17.2
-- R v4.5.3
-  - Bioconductor v3.23
-  - see `renv.lock` for all versions of R packages
+```
+config/                  the config with defaults filled in
+results/{module}/...     every table, object (qs2) and figure
+reports/                 report.html, report.docx, report_notion.docx
+logs/{module}/           one log per job
+benchmarks/{module}/     time and memory per job
+debug/{module}/          saved Snakemake objects (debug: true)
+```
+
+## Disk space
+
+Nothing the pipeline writes goes to your home folder: results, logs and
+Snakemake's state are in the output folder and `.snakemake/`, temporary
+files in `tmp/`, caches (Snakemake's source cache, the sccomp Stan models,
+the Apptainer image cache) in `.snakemake/cache/`. Keep the pipeline folder
+on a project or scratch file system, or set `project.output_root` to one
+(on our cluster `/scr1/users/<username>/...`, 20 TB; write the path out,
+`$USER` is not expanded in the config).
+
+Conda decides where envs and packages go (often `~/.conda`). The module
+envs take several GB (the repertoire env carries TensorFlow), so point
+conda elsewhere before `envs/create_module_envs.sh`, in `~/.condarc`:
+
+```yaml
+envs_dirs: [/scr1/users/<username>/conda/envs]
+pkgs_dirs: [/scr1/users/<username>/conda/pkgs]
+```
+
+## Debugging
+
+With `debug: true`, every R job saves its Snakemake object to
+`debug/{module}/{job}.rds`. In R, from the repo root:
+
+```r
+Sys.setenv(SNAKE_CORE = "core")
+snakemake <- readRDS("output/22q_5prime_V4/debug/repertoire/epitope_annotate__editdist2.rds")
+source("workflow/modules/repertoire/scripts/epitope_annotate.R")   # or step through it
+```
+
+## Software environments
+
+`software.mode` picks where each rule's software comes from:
+
+| Mode | Software |
+|---|---|
+| `conda` (default) | Named envs from `envs/create_module_envs.sh`, e.g. `tiger-annotate-r` |
+| `conda_yaml` | Snakemake builds each env from its env file |
+| `container` | Singularity/Apptainer images `{registry}/tiger-{module}-r:{image_tag}`, built by GitHub Actions (`.github/workflows/images.yml`) |
+| `none` | Whatever is on PATH |
+
+R versions differ by module because of what conda-forge and bioconda
+build: annotate and repertoire use R 4.4 (scRepertoire 2.2), analysis and
+visualization R 4.5 (sccomp 2.x, speckle), and the trajectory step has its
+own R 4.4 env (monocle3). By default R uses only the env's packages
+(`software.r_library: null`); a library there goes first on every script's
+library path and must be built for that env's R.
+
+## Tests
+
+```bash
+bash tests/run_tests.sh       # unit tests, rule docs check, dry run (no R needed)
+bash tests/run_synthetic.sh   # every module on a small synthetic project (conda envs)
+```
+
+The synthetic project (`tests/make_synthetic.py`) has six samples in three
+conditions, five cell types with a condition effect in T cells, TCR contigs
+with expanded clones and public CDR3s that match the Trex epitope database,
+22q-style metadata sheets and a GMT gene-set file.
+`tests/test_synthetic_outputs.py` checks the results.
+
+## Layout
+
+```
+tiger-snake.sh               controller (core/shell/controller.sh)
+config/config.yaml           example config; config.schema.yaml documents every option
+profiles/{local,slurm}/      Snakemake profiles (resources per rule)
+envs/                        Snakemake env and module env set-up
+workflow/Snakefile           reads the config and includes the modules
+workflow/lib/tiger_snake/    samples, analyses and their paths (Python)
+workflow/lib/R/              R functions shared by scripts (DE, fgsea, repertoire, ...)
+workflow/modules/{module}/   {module}.smk, targets.py, scripts/, env files, README.md
+core/                        snake-core (submodule)
+tests/                       synthetic data, unit tests, test scripts
+```
+
+## Documentation
+
+Each module's README describes its outputs and options and ends with a rule
+table generated from the rule docstrings
+(`python core/bin/update_rule_docs.py workflow/modules`). Every script starts
+with a header saying what it does and which old script it came from, and
+every function is documented. [MIGRATION.md](MIGRATION.md) maps the old
+layout, scripts and config keys to the new ones.
