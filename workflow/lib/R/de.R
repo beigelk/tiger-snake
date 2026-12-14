@@ -227,7 +227,8 @@ PlotVolcano <- function(
   )
 
   if (save) {
-    plot_pdf_and_png(plot = volcano_plot, filename = filename, h = height, w = width, res = res)
+    plot_pdf_and_png(plot = volcano_plot, filename = filename,
+                     caption = paste0("Volcano plot of differential expression (", basename(filename), "): log2 fold change against -log10 adjusted p-value; labelled genes pass the significance thresholds."), h = height, w = width, res = res)
   }
 
   volcano_plot
@@ -546,6 +547,7 @@ RunPairwiseDE <- function(
         write_table(
           filtered_res,
           filename = file.path(out_dir, paste0(file_prefix, "__results_filtered")),
+          caption = sprintf("Differentially expressed genes for %s (|log2FC| > %s, adjusted p < %s).", file_prefix, filter_log2fc, filter_padj),
           tsv = write_tsv, xlsx = write_xlsx, log = verbose
         )
       }
@@ -586,6 +588,7 @@ RunPairwiseDE <- function(
           plot_pdf_and_png(
             plot = volcano_plot,
             filename = file.path(out_dir, paste0(file_prefix, "__volcano")),
+            caption = paste0("Volcano plot of single-cell differential expression (FindMarkers) for ", file_prefix, ": log2 fold change against -log10 adjusted p-value."),
             h = volcano_height, w = volcano_width, res = volcano_res, log = verbose
           )
         }

@@ -13,6 +13,10 @@
 #   Seurat, ggplot2, dplyr and qs2 are loaded.
 #   Its messages go to the rule's log. An error in the script fails the job.
 #
+# Methods:
+#   A user-supplied R script was run on the pipeline object named in the
+#   settings, with the parameters in the settings.
+#
 # Inputs:   snakemake@input$seurat_obj, snakemake@input$script
 # Params:   entry (the custom.scripts entry)
 # Outputs:  out_dir (folder), done (TSV: name, script, files written)

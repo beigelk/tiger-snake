@@ -10,6 +10,11 @@
 #   <condition>__<clone size bin>.tsv (bin without its range, as before).
 #   The index lists every table written.
 #
+# Methods:
+#   The number of cells assigned to each epitope species was counted by
+#   condition, by clone-size group within each condition, and by sample within
+#   each condition and clone-size group.
+#
 # Inputs:   snakemake@input$seurat_obj (epitope_annotate object)
 # Params:   cfg (repertoire config), file_prefix
 # Outputs:  tables (folder), index (TSV: level, group, file, rows)

@@ -8,6 +8,10 @@
 #   commented-out experiments below it were dropped). Average expression by
 #   cell type and group, row-scaled.
 #
+# Methods:
+#   For each comparison of the DE result, the top up-regulated genes per cell
+#   type were shown in a heatmap of scaled average expression.
+#
 # Inputs:   snakemake@input$seurat_obj, de (combined DE table)
 # Params:   kind, unit, heatmap (visualization.heatmap), figure_prefix
 # Outputs:  figures (folder)

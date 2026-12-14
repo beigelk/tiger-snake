@@ -11,6 +11,12 @@
 #   annotate.tcr (all FALSE, as before). Samples without a contig file were
 #   left out when the pipeline started and are listed in sample_status.tsv.
 #
+# Methods:
+#   TCR contig annotations from Cell Ranger VDJ were combined across samples
+#   with scRepertoire (combineTCR), and clonotypes were called with the clone
+#   definition in the settings. Clone-size groups were assigned from the
+#   clonotype frequency using the bins in the settings.
+#
 # Inputs:   snakemake@input$contigs (one CSV per sample)
 # Params:   samples (Sample_IDs in the same order), remove_na, remove_multi, filter_multi
 # Outputs:  combined (qs2 list of data frames, one per sample), summary (TSV)

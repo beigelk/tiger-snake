@@ -336,6 +336,7 @@ RunFgseaDE <- function(
       if (!is.null(lolli_all)) {
         plot_pdf_and_png(
           plot = lolli_all$plot,
+          caption = paste0("fgsea results for ", file_prefix, ": normalized enrichment score of all significant gene sets; point size shows set size, colour shows adjusted p-value."),
           filename = file.path(out_dir, paste0(file_prefix, "__lollipop_all")),
           h = if (!is.null(plot_height)) plot_height else lolli_all$height,
           w = if (!is.null(plot_width))  plot_width  else lolli_all$width,
@@ -355,6 +356,7 @@ RunFgseaDE <- function(
       if (!is.null(lolli_top)) {
         plot_pdf_and_png(
           plot = lolli_top$plot,
+          caption = paste0("fgsea results for ", file_prefix, ": top ", top_n, " gene sets per direction by normalized enrichment score."),
           filename = file.path(out_dir, paste0(file_prefix, "__lollipop_top", top_n)),
           h = if (!is.null(plot_height)) plot_height else lolli_top$height,
           w = if (!is.null(plot_width))  plot_width  else lolli_top$width,
@@ -469,6 +471,7 @@ LoadAndPlotFgsea <- function(
 
     plot_pdf_and_png(
       plot = lolli$plot, filename = filename,
+      caption = paste0("fgsea lollipop plot (", basename(filename), "): normalized enrichment score per gene set."),
       h = if (!is.null(height)) height else lolli$height,
       w = if (!is.null(width))  width  else lolli$width,
       res = res

@@ -12,6 +12,14 @@
 #   now has a header and one row (sample, before, after) so qc_summary can
 #   join the samples.
 #
+# Methods:
+#   Cells were filtered on the number of UMIs (nCount_RNA), the number of
+#   detected genes (nFeature_RNA) and the percentage of mitochondrial reads
+#   (percent.mt), using the thresholds in the settings below. QC plots were
+#   drawn before and after filtering. The filtered sample was log-normalised,
+#   variable features were found, the data were scaled, and PCA, graph-based
+#   clustering and UMAP were run for per-sample inspection.
+#
 # Inputs:   snakemake@input$seurat_obj
 # Params:   filters, mt_pattern, resolution
 # Outputs:  seurat_obj (qs2), qc_prefilt_pdf, qc_postfilt_pdf, cell_counts (TSV)

@@ -6,6 +6,11 @@
 #   LoadAndPlotVolcano() (workflow/lib/R/de.R) on every table the DE rule
 #   wrote, with the visualization.volcano settings (labels, axis limits).
 #
+# Methods:
+#   A volcano plot (log2 fold change against -log10 adjusted p-value) was
+#   drawn for every comparison and cell type of the DE result, labelling the
+#   top genes.
+#
 # Inputs:   snakemake@input$results (DE results folder)
 # Params:   volcano, de (analysis.de thresholds)
 # Outputs:  figures (folder: <comparison>/<cell_type>__volcano.{pdf,png})

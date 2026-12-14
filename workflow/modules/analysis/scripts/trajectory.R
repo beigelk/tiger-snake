@@ -12,6 +12,11 @@
 #   partition), or are all one partition. Cells of root_celltypes (if given)
 #   are the pseudotime root.
 #
+# Methods:
+#   A trajectory was learned with Monocle3 (cluster_cells, learn_graph) on the
+#   analysis UMAP, and pseudotime was computed from the root cells in the
+#   settings (order_cells).
+#
 # Inputs:   snakemake@input$seurat_obj
 # Params:   unit (celltype_col, partition_file, root_celltypes, reduction,
 #           use_partition), figure_prefix
@@ -64,13 +69,17 @@ if (is.null(root)) {
 }
 
 dir.create(smk@output$figures, recursive = TRUE, showWarnings = FALSE)
-fig <- function(g, name) plot_pdf_and_png(g, file.path(smk@output$figures, paste0(smk@params$figure_prefix, "__", u$id, "__", name)), h = 7, w = 9)
+fig <- function(g, name, caption) plot_pdf_and_png(g, file.path(smk@output$figures, paste0(smk@params$figure_prefix, "__", u$id, "__", name)),
+                                             h = 7, w = 9, caption = caption)
 fig(plot_cells(cds, color_cells_by = ct_col, label_groups_by_cluster = FALSE, label_branch_points = TRUE,
-               label_roots = TRUE, label_leaves = TRUE, group_label_size = 4), "monocle3_celltypes")
-fig(plot_cells(cds, color_cells_by = "partition", label_groups_by_cluster = FALSE), "monocle3_partitions")
+               label_roots = TRUE, label_leaves = TRUE, group_label_size = 4), "monocle3_celltypes",
+    sprintf("Monocle3 trajectory (learn_graph) on the UMAP, cells coloured by %s; branch points, roots and leaves labelled.", ct_col))
+fig(plot_cells(cds, color_cells_by = "partition", label_groups_by_cluster = FALSE), "monocle3_partitions",
+    "Monocle3 partitions used for the trajectory.")
 pt <- data.frame(cell = colnames(cds), celltype = meta[[ct_col]], partition = meta$partition)
 if (!is.null(root)) {
-  fig(plot_cells(cds, color_cells_by = "pseudotime", label_cell_groups = FALSE), "monocle3_pseudotime")
+  fig(plot_cells(cds, color_cells_by = "pseudotime", label_cell_groups = FALSE), "monocle3_pseudotime",
+      "Monocle3 pseudotime from the root cell types.")
   pt$pseudotime <- pseudotime(cds)[pt$cell]
 }
 write.table(pt, smk@output$pseudotime, sep = "\t", quote = FALSE, row.names = FALSE)

@@ -9,6 +9,10 @@
 #   within conditions: clone-size DE, or single-cell DE with group_by. Every
 #   condition and contrast in the results folder is drawn.
 #
+# Methods:
+#   Chord diagrams linked each condition to its top differentially expressed
+#   genes, per cell type and contrast.
+#
 # Inputs:   snakemake@input$results (DE results folder), combined (its table)
 # Params:   chords (visualization.chords), de (analysis.de thresholds)
 # Outputs:  figures (folder of diagrams and their tables)

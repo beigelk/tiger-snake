@@ -10,6 +10,15 @@
 #   of the analysis' coupling_info; every argument of celltype_coupling()
 #   can be given there (predictor_labels, predictor_denominator, ...).
 #
+# Methods:
+#   For each sample, the fraction of the predictor population within its
+#   parent population and the fraction of the response population within its
+#   parent were computed. A linear model of the response fraction on the
+#   predictor fraction, its interaction with the group of samples, and group,
+#   was compared with the model without the interaction; the interaction was
+#   also tested with a Freedman-Lane permutation test, and Spearman
+#   correlations were computed within each group.
+#
 # Inputs:   snakemake@input$seurat_obj
 # Params:   unit, coupling (analysis.coupling defaults), seed
 # Outputs:  results (folder: tables, plot, results paragraph), slopes (TSV)

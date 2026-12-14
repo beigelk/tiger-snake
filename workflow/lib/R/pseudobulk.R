@@ -417,6 +417,7 @@ RunPairwisePseudobulkDE <- function(
 
       if (write_tsv || write_xlsx) {
         write_table(filtered_res, filename = file.path(out_dir, paste0(file_prefix, "__results_filtered")),
+                    caption = paste0("Pseudobulk differentially expressed genes passing the filters for ", file_prefix, "."),
                     tsv = write_tsv, xlsx = write_xlsx, log = verbose)
       }
 
@@ -456,6 +457,7 @@ RunPairwisePseudobulkDE <- function(
         if (!is.null(volcano_plot)) {
           plot_pdf_and_png(plot = volcano_plot,
                            filename = file.path(out_dir, paste0(file_prefix, "__volcano")),
+                           caption = paste0("Volcano plot of pseudobulk differential expression for ", file_prefix, ": log2 fold change against -log10 adjusted p-value."),
                            h = volcano_height, w = volcano_width, res = volcano_res, log = verbose)
         }
       }
@@ -467,12 +469,14 @@ RunPairwisePseudobulkDE <- function(
   rownames(summary_df) <- NULL
   if (nrow(summary_df) > 0)
     write_table(summary_df, file.path(output_prefix, "pseudobulk_summary"),
+                caption = "Summary of pseudobulk comparisons: samples per group and number of significant genes.",
                 tsv = TRUE, xlsx = write_xlsx, log = verbose)
 
   combined_results <- if (length(results_list) > 0) do.call(rbind, results_list) else data.frame()
   rownames(combined_results) <- NULL
   if (nrow(combined_results) > 0)
     write_table(combined_results, file.path(output_prefix, "pseudobulk_results_combined"),
+                caption = "Pseudobulk differential expression results for all comparisons combined.",
                 tsv = TRUE, xlsx = FALSE, log = verbose)
 
   elapsed <- round(difftime(Sys.time(), t0, units = "secs"), 1)

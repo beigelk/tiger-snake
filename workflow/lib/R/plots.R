@@ -108,9 +108,11 @@ genelist_dotplot <- function(seu, genes, condition_col, celltype_col, celltypes 
     dot <- grid::grid.grabExpr(ComplexHeatmap::draw(dot))
     dot <- patchwork::wrap_elements(full = dot)
   }
-  plot_pdf_and_png(dot, paste0(filename, "__dotplot"), h = height, w = width)
+  plot_pdf_and_png(dot, paste0(filename, "__dotplot"), h = height, w = width,
+                   caption = "Dot plot of the selected genes by condition and cell type: dot size is the percent of expressing cells, colour is scaled average expression.")
   vln <- VlnPlot(seu, features = genes, group.by = "condition_celltype", stack = TRUE, flip = TRUE) + NoLegend()
-  plot_pdf_and_png(vln, paste0(filename, "__vlnplot"), h = height + 0.25 * length(genes), w = width)
+  plot_pdf_and_png(vln, paste0(filename, "__vlnplot"), h = height + 0.25 * length(genes), w = width,
+                   caption = "Stacked violin plots of normalized expression of the selected genes by condition and cell type.")
   invisible(genes)
 }
 

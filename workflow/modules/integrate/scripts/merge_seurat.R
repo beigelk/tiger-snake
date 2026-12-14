@@ -9,6 +9,10 @@
 #   Fixed: the script read every file in the results folder instead of the
 #   rule's inputs, so stale objects from excluded samples were merged too.
 #
+# Methods:
+#   The processed Seurat objects of all samples were merged into one object,
+#   keeping each sample's cell barcodes distinct.
+#
 # Inputs:   snakemake@input$seurat_objs  one qs2 per sample
 # Outputs:  snakemake@output$seurat_obj  qs2
 ###############################################################################

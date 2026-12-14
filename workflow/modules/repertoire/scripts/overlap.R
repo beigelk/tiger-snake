@@ -13,6 +13,11 @@
 #   sequences each pair of samples shares (the code at the end of
 #   get_epitope_overlap.R). A condition with fewer than 2 samples is skipped.
 #
+# Methods:
+#   Clonal overlap between the samples of each condition was computed with
+#   scRepertoire (clonalOverlap), using the clone definition and overlap
+#   method in the settings.
+#
 # Inputs:   snakemake@input$seurat_obj (annotated or epitope_annotate object)
 # Params:   cfg (repertoire config), figure_prefix, epitopes_only
 # Outputs:  figures, tables (folders), index (TSV of what was written)
@@ -65,9 +70,12 @@ if (!is.null(seu)) {
         })
         if (is.null(res)) next
         plot_pdf_and_png(res$plot, file.path(smk@output$figures, sprintf("%s__clonalOverlap__%s", tag, sfx)),
-                         h = oc$height, w = oc$width)
+                         h = oc$height, w = oc$width,
+                         caption = sprintf("Clonal overlap between the samples of %s (scRepertoire clonalOverlap, method %s, clone call %s, chain %s)%s.",
+                                           g, m, cc, cfg$chain, if (epi) ", epitope-annotated cells only" else ""))
         f <- file.path(smk@output$tables, sprintf("%s__clonalOverlap__%s.tsv", tag, sfx))
         write.table(res$table, f, sep = "\t", quote = FALSE, row.names = FALSE)
+        record_table(f, sprintf("Clonal overlap values between the samples of %s (%s, %s, %s).", g, m, cc, cfg$chain))
         index[[length(index) + 1]] <- tibble(condition = g, chain = cfg$chain, clone_call = cc, method = m,
                                              table = basename(f))
       }

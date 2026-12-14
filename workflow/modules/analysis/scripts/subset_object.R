@@ -9,6 +9,11 @@
 #   in the config mean NA, NULL and FALSE, as before. No rules = the object
 #   unchanged.
 #
+# Methods:
+#   The analysis object was taken from the annotated object (or from the
+#   analysis' ALL object), keeping the cells that match the subset rules in
+#   the settings.
+#
 # Inputs:   snakemake@input$seurat_obj
 # Params:   subset_info (list of rules)
 # Outputs:  seurat_obj (qs2), cell_counts (TSV of cells per subset column value)

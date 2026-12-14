@@ -15,6 +15,11 @@
 #   the env, or trex.python. Then FindNeighbors / FindClusters / RunUMAP on the Trex
 #   reduction (reduction "trex.umap") and annotateDB() at trex.edit_dist.
 #
+# Methods:
+#   TCR sequences were embedded with Trex (runTrex), and the embedding was
+#   used for a nearest-neighbour graph, clusters and a UMAP (Seurat). Known
+#   epitopes (Trex annotateDB) were shown on the UMAP.
+#
 # Inputs:   snakemake@input$seurat_obj (annotated object)
 # Params:   cfg (repertoire config), figure_prefix
 # Outputs:  seurat_obj (Trex object), clusters (TSV), figures
@@ -87,6 +92,9 @@ base <- file.path(smk@output$figures, smk@params$figure_prefix)
 for (g in intersect(c("trex_cluster", sp_col, cfg$clone_size_col, cond), colnames(seu@meta.data))) {
   p <- DimPlot(seu, reduction = "trex.umap", group.by = g) +
     guides(color = guide_legend(ncol = 1, override.aes = list(size = 3)))
-  plot_pdf_and_png(p, sprintf("%s__TrexUMAP__%s", base, safe_name(g)), h = tc$height, w = tc$width)
+  plot_pdf_and_png(p, sprintf("%s__TrexUMAP__%s", base, safe_name(g)), h = tc$height, w = tc$width,
+                   caption = sprintf("UMAP of the Trex embedding (%s %s on %s, %s cells) coloured by %s.",
+                                     tc$encoder_model, tc$encoder_input, tc$chains,
+                                     if (isTRUE(tc$congafy)) "one representative cell per clone" else "all", g))
 }
 log_message("Done", "DONE")

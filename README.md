@@ -26,7 +26,7 @@ in `workflow/Snakefile`).
 | [analysis](workflow/modules/analysis/README.md) | Per `analyses` entry: subsets, single-cell / pseudobulk / clone-size DE, fgsea, clusterProfiler, composition (sccomp, propeller), coupling, trajectory |
 | [visualization](workflow/modules/visualization/README.md) | UMAPs, proportions, gene-list dot plots, DE heatmaps, volcanos, fgsea lollipops, pathway + volcano panels, chord diagrams |
 | [custom](workflow/modules/custom/README.md) | Your own R scripts on a pipeline object, with logging and an env (optional) |
-| [report](workflow/modules/report/README.md) | One report of figures and tables as HTML, Word and Notion-ready Word |
+| [report](workflow/modules/report/README.md) | One report of figures and tables as HTML, Word and Notion-ready Word, plus one methods-style report per rule |
 
 `modules` in the config turns modules on and off (e.g. stop after
 `annotate`). The analyses (subsets and the jobs run on each) are described
@@ -168,6 +168,27 @@ conditions, five cell types with a condition effect in T cells, TCR contigs
 with expanded clones and public CDR3s that match the Trex epitope database,
 22q-style metadata sheets and a GMT gene-set file.
 `tests/test_synthetic_outputs.py` checks the results.
+
+## Sharing what was run
+
+Every R job also leaves, in the output folder:
+
+- `reproduce/<module>/<job>.R`: a standalone R script for that job. Every
+  input, output, parameter and config value is written out at the top, then
+  the rule's script follows unchanged. Change a value or the plot code and run
+  `Rscript reproduce/<module>/<job>.R` (in the module's env); it writes to
+  `rerun/` so the pipeline's results are kept. Zip `reproduce/` to share it:
+  it holds copies of the scripts and helpers it needs. `OUT` at the top of
+  each file points at the output folder; change it if the results moved.
+- `reports/rules/<module>/<rule>/<rule>.html`, `.docx` and `_notion.docx`:
+  one report per rule, written like a methods section (what the step does,
+  its settings, software versions), then per job its inputs and its figures
+  and tables with numbered legends. `reports/rules/index.html` lists them.
+  The `_notion.docx` keeps to headings, plain text, simple tables and images,
+  so it imports cleanly into Notion.
+
+`export:` in the config turns these off (`r_scripts`, `reports`) and sets
+how many rows, figures and tables a report shows.
 
 ## Layout
 

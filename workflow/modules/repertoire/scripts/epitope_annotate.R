@@ -11,6 +11,11 @@
 #   species first. Adds <chain>_Epitope.* columns. The UMAPs show the
 #   annotated cells by clone size and by sample, split by condition.
 #
+# Methods:
+#   TCR CDR3 sequences were matched to known epitopes with Trex (annotateDB),
+#   allowing the edit distance in the settings, and the epitope species of
+#   each matched cell was added to the object.
+#
 # Inputs:   snakemake@input$seurat_obj (annotated object)
 # Params:   cfg (repertoire config), figure_prefix; wildcards$edit_dist
 # Outputs:  seurat_obj (TCR cells with epitope columns), table (cells per
@@ -55,7 +60,9 @@ if (n_anno > 0 && "umap" %in% names(seu@reductions)) {
     p <- DimPlot(anno, reduction = "umap", group.by = g, split.by = cfg$condition_col) +
       guides(color = guide_legend(ncol = 1, override.aes = list(size = 3)))
     plot_pdf_and_png(p, sprintf("%s__UMAP__%s__by_%s", base, safe_name(g), safe_name(cfg$condition_col)),
-                     h = ec$height * 5 / 6, w = 2 + 4 * nc)
+                     h = ec$height * 5 / 6, w = 2 + 4 * nc,
+                     caption = sprintf("UMAP of the TCR cells with an epitope call (Trex annotateDB, %s, edit distance %d), coloured by %s and split by %s.",
+                                       chain, ed, g, cfg$condition_col))
   }
 } else {
   log_message("No annotated cells (or no umap reduction): no UMAPs", "WARN")

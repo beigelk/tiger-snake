@@ -10,6 +10,14 @@
 #   analysis' pseudobulk_info; its meta_col list are the covariates and
 #   sample_col the replicate.
 #
+# Methods:
+#   Counts were summed per sample and cell type (pseudobulk). Differential
+#   expression between each pair of levels of the comparison column was tested
+#   per cell type with the method in the settings (edgeR quasi-likelihood or
+#   DESeq2), with the sample-level covariates in the settings. P-values were
+#   adjusted with the Benjamini-Hochberg method, and genes were called
+#   significant at the thresholds in the settings.
+#
 # Inputs:   snakemake@input$seurat_obj
 # Params:   unit, de (analysis.de settings)
 # Outputs:  results (folder), combined (TSV)

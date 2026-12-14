@@ -76,7 +76,9 @@ bugs found on the way were fixed (listed at the end).
 ## Outputs
 
 Everything is under `{output_root}/{name}_{version}/`: `results/{module}/{rule}/...`
-(`objects/`, `tables/`, `figures/`), `logs/`, `benchmarks/`, `reports/`, `debug/`.
+(`objects/`, `tables/`, `figures/`), `logs/`, `benchmarks/`, `reports/`, `debug/`,
+plus `reproduce/` (a standalone R script per job), `records/` (what each job did) and
+`reports/rules/` (a methods-style report per rule); see "Sharing what was run" in the README.
 DE results keep the old layout under each job's folder:
 `<comparison>/<cell_type>/<comparison>__<cell_type>__results_{raw,filtered}`,
 plus one combined table per job (`tables/de_results_combined.tsv`).

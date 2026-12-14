@@ -13,6 +13,14 @@
 #   Levels come from the column's factor order (first = reference); a
 #   character column is sorted.
 #
+# Methods:
+#   Differential expression between each pair of levels of the comparison
+#   column was tested per cell type with Seurat FindMarkers, using the test,
+#   minimum cell numbers and latent variables in the settings. P-values were
+#   adjusted with the Bonferroni method (FindMarkers default). Genes were
+#   called significant at the adjusted p-value and log2 fold-change thresholds
+#   in the settings.
+#
 # Inputs:   snakemake@input$seurat_obj
 # Params:   unit, de (analysis.de settings)
 # Outputs:  results (folder: <comparison>/<cell_type>/... tables and volcanos),

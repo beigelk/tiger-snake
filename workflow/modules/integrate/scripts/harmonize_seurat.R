@@ -10,6 +10,13 @@
 #   Harmony dimensions (was hard-coded 20). One UMAP per column in
 #   integrate.umap_groups (was orig.ident and Group).
 #
+# Methods:
+#   The merged object was log-normalised, variable features were found, the
+#   data were scaled and PCA was run (Seurat). Samples were integrated with
+#   Harmony (RunHarmony) on the batch variable in the settings. A shared
+#   nearest-neighbour graph, Louvain clusters and a UMAP were computed on the
+#   Harmony embedding.
+#
 # Inputs:   snakemake@input$seurat_obj  merged qs2
 # Params:   batch_column, dims, resolution, umap_groups, figure_base
 # Outputs:  seurat_obj (qs2), umaps (one PDF + PNG per group column)
@@ -72,7 +79,8 @@ seu <- seu %>%
 
 for (col in p$umap_groups) {
   if (!col %in% colnames(seu@meta.data)) stop(sprintf("integrate.umap_groups column '%s' is not in the metadata", col))
-  plot_pdf_and_png(umap_by(seu, col), paste0(p$figure_base, "_", col), h = 15, w = 15)
+  plot_pdf_and_png(umap_by(seu, col), paste0(p$figure_base, "_", col), h = 15, w = 15,
+                   caption = sprintf("UMAP after Harmony integration, cells coloured by %s.", col))
 }
 
 qs2::qs_save(object = seu, file = smk@output$seurat_obj)

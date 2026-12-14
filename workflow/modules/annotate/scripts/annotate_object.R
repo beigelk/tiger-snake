@@ -18,6 +18,12 @@
 #   Writes the cell metadata, a one-row-per-sample table of the columns that
 #   do not vary within a sample, and UMAPs of the label columns.
 #
+# Methods:
+#   SingleR labels, cell-type levels, derived sample metadata and TCR
+#   clonotypes (scRepertoire combineExpression, with clone-size groups) were
+#   added to the integrated object, and UMAPs were drawn for the main
+#   annotation columns.
+#
 # Inputs:   seurat_obj, labels (qs2), celltype_levels (rds), derived (rds),
 #           tcr (qs2; absent without TCR data)
 # Params:   label_prefix, sample_column, tcr, umap_columns, figure_prefix
@@ -134,7 +140,8 @@ for (col in p$umap_columns) {
   g <- DimPlot(seu, reduction = "umap", group.by = col, shuffle = TRUE,
                 label = grepl("label|celltype|cluster", col, ignore.case = TRUE), repel = TRUE) +
     guides(color = guide_legend(override.aes = list(size = 4), ncol = 1))
-  plot_pdf_and_png(g, file.path(smk@output$figures, paste0(p$figure_prefix, "__UMAP_", col)), h = 10, w = 14)
+  plot_pdf_and_png(g, file.path(smk@output$figures, paste0(p$figure_prefix, "__UMAP_", col)), h = 10, w = 14,
+                   caption = sprintf("UMAP of the integrated object (Harmony), cells coloured by %s.", col))
 }
 
 write.table(rownames_to_column(seu@meta.data, "cell"), smk@output$cell_metadata, sep = "\t", quote = FALSE, row.names = FALSE)

@@ -8,6 +8,10 @@
 #   AllCellTypePropPlots()); one composition_info unit. The propeller table
 #   comes from composition_propeller when that method is listed.
 #
+# Methods:
+#   The number and percentage of cells per cell type and sample were plotted,
+#   with boxplots by group labelled with the propeller FDR.
+#
 # Inputs:   snakemake@input$seurat_obj, propeller (optional)
 # Params:   unit, size (visualization.proportion), figure_prefix
 # Outputs:  figures (folder), table (cells per sample and cell type)
@@ -33,6 +37,10 @@ fdr <- if (length(smk@input$propeller)) readr::read_tsv(smk@input$propeller, sho
 dir.create(smk@output$figures, recursive = TRUE, showWarnings = FALSE)
 s <- smk@params$size
 base <- file.path(smk@output$figures, paste0(smk@params$figure_prefix, "__", u$id))
-plot_pdf_and_png(proportion_boxplot(tbl, "n", unlist(u$colors), fdr, u$id), paste0(base, "__BoxPlot_CellTypeNumber"), h = s$height, w = s$width)
-plot_pdf_and_png(proportion_boxplot(tbl, "pct", unlist(u$colors), fdr, u$id), paste0(base, "__BoxPlot_CellTypeProportion"), h = s$height, w = s$width)
+plot_pdf_and_png(proportion_boxplot(tbl, "n", unlist(u$colors), fdr, u$id), paste0(base, "__BoxPlot_CellTypeNumber"), h = s$height, w = s$width,
+                 caption = sprintf("Number of cells of each cell type (%s) per sample, by %s; one point per sample.%s", u$celltype_col, group,
+                                   if (!is.null(fdr)) " Brackets: propeller FDR < 0.05." else ""))
+plot_pdf_and_png(proportion_boxplot(tbl, "pct", unlist(u$colors), fdr, u$id), paste0(base, "__BoxPlot_CellTypeProportion"), h = s$height, w = s$width,
+                 caption = sprintf("Percentage of each sample's cells in each cell type (%s), by %s.%s", u$celltype_col, group,
+                                   if (!is.null(fdr)) " Brackets: propeller FDR < 0.05." else ""))
 log_message("Done", "DONE")

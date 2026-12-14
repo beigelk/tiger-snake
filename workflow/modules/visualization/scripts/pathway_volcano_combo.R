@@ -7,6 +7,10 @@
 #   PlotPathwayVolcanoCombo() (workflow/lib/R/pathway_volcano_combo.R) with
 #   the gene sets of the fgsea run (msigdbr or GMT, as in analysis.fgsea).
 #
+# Methods:
+#   For every comparison and cell type, a lollipop of the top fgsea gene sets
+#   was drawn beside a volcano plot highlighting their leading-edge genes.
+#
 # Inputs:   snakemake@input$de_results, fgsea_results (folders)
 # Params:   collection (name + spec), species, combo (visualization.combo)
 # Outputs:  figures (folder)

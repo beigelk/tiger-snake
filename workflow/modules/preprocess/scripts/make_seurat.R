@@ -11,6 +11,12 @@
 #   type (e.g. 5' GEX + antibody capture) is now read as its Gene Expression
 #   matrix instead of failing.
 #
+# Methods:
+#   The filtered feature-barcode matrix from Cell Ranger (HDF5) was read with
+#   Seurat::Read10X_h5 and a Seurat object was created for the sample, keeping
+#   the gene expression assay and adding the sample's metadata from the sample
+#   table.
+#
 # Inputs:   snakemake@input$h5, $sample_table
 # Params:   snakemake@params$sample_id
 # Outputs:  snakemake@output$seurat_obj (qs2)

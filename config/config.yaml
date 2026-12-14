@@ -210,6 +210,15 @@ visualization:
   combo: {top_n_pathways: 8, top_n_gene_labels: 30}
   chords: {top_n: 20, directions: [positive, negative], which: raw}
 
+# -- EXPORT ---------------------------------------------------------------------
+# Standalone R script per job (reproduce/) and one methods report per rule (reports/rules/)
+export:
+  r_scripts: true
+  reports: true
+  report_max_rows: 15
+  report_max_figures: 12
+  report_max_tables: 8
+
 # -- CUSTOM ---------------------------------------------------------------------
 # Your own R scripts (add `custom` to modules); see workflow/modules/custom/README.md
 custom:

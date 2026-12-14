@@ -8,6 +8,11 @@
 #   condition and per sample, and scRepertoire clonalHomeostasis (bins by
 #   clonal proportion) per sample.
 #
+# Methods:
+#   The share of T cells in each clone-size group was computed per condition
+#   and per sample, and clonal homeostasis per sample was computed with
+#   scRepertoire (clonalHomeostasis).
+#
 # Inputs:   snakemake@input$seurat_obj (annotated object)
 # Params:   cfg (repertoire config), figure_prefix
 # Outputs:  figures (folder), table (counts and proportions, long)
@@ -39,7 +44,9 @@ for (by in c("condition", "sample")) {
   for (value in c("count", "proportion")) {
     p <- clone_size_barplot(tbl, value, xlab = if (by == "condition") "Condition" else "Sample",
                             title = sprintf("Clone size per %s (%s)", by, value))
-    plot_pdf_and_png(p, sprintf("%s__clone_size__%s__%s", base, by, value), h = pc$height, w = pc$width)
+    plot_pdf_and_png(p, sprintf("%s__clone_size__%s__%s", base, by, value), h = pc$height, w = pc$width,
+                     caption = sprintf("TCR cells per clone-size bin (%s) in each %s; %s.", cfg$clone_size_col, by,
+                                       if (value == "count") "number of cells" else "fraction of the TCR cells of each bar"))
   }
 }
 write.table(bind_rows(tbls), smk@output$table, sep = "\t", quote = FALSE, row.names = FALSE)
@@ -47,5 +54,6 @@ write.table(bind_rows(tbls), smk@output$table, sep = "\t", quote = FALSE, row.na
 p <- clonalHomeostasis(seu, cloneCall = pc$homeostasis_clone_call, chain = cfg$chain, group.by = cfg$sample_col) +
   theme(axis.text.x = element_text(angle = 90, hjust = 1)) +
   labs(title = sprintf("Clonal homeostasis (proportional bins) per sample (%s)", cfg$chain))
-plot_pdf_and_png(p, sprintf("%s__clonalHomeostasis__sample__%s", base, cfg$chain), h = pc$height, w = pc$width)
+plot_pdf_and_png(p, sprintf("%s__clonalHomeostasis__sample__%s", base, cfg$chain), h = pc$height, w = pc$width,
+                 caption = sprintf("Clonal homeostasis per sample (scRepertoire clonalHomeostasis, %s, clone call %s): share of the repertoire taken by clones of each relative size.", cfg$chain, pc$homeostasis_clone_call))
 log_message("Done", "DONE")

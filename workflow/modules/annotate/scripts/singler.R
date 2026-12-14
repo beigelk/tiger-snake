@@ -11,6 +11,10 @@
 #   .qs2, or a CSV of genes (rows) by labels (columns) of log expression.
 #   The labels come from the reference's `label_column` (label.fine).
 #
+# Methods:
+#   Each cell was labelled with SingleR against the reference in the settings,
+#   using the log-normalised expression of the integrated object.
+#
 # Inputs:   snakemake@input$seurat_obj
 # Params:   reference, label_column
 # Outputs:  labels (qs2 DataFrame from SingleR), table (TSV: cell, labels,

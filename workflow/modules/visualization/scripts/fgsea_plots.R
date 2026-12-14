@@ -7,6 +7,11 @@
 #   LoadAndPlotFgsea() (workflow/lib/R/fgsea.R) on every table the fgsea rule
 #   wrote.
 #
+# Methods:
+#   Lollipop plots of the normalised enrichment score were drawn for every
+#   comparison and cell type of the fgsea result: all significant gene sets,
+#   and the top n per direction.
+#
 # Inputs:   snakemake@input$results (fgsea results folder)
 # Params:   collection, fgsea (visualization.fgsea)
 # Outputs:  figures (folder)

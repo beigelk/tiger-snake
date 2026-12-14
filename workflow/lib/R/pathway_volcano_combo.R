@@ -1556,6 +1556,7 @@ PlotPathwayVolcanoCombo <- function(
       plot_pdf_and_png(
         plot = combo,
         filename = filename,
+        caption = paste0("Pathway volcano combination plot (", basename(filename), "): differential expression volcano with genes of the selected pathways highlighted, next to the pathway enrichment results."),
         h = height,
         w = width,
         res = res

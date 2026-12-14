@@ -12,6 +12,13 @@
 #   group_col_orig + group_relevel recode the group column first (as the
 #   Full_Condition -> Condition recode in the old script).
 #
+# Methods:
+#   Cell-type (or clone-size) proportions per sample were compared between
+#   groups of samples. propeller (speckle) tests proportions after a logit
+#   transform. sccomp models counts with a Bayesian beta-binomial model and
+#   tests every level against the first and every pair of levels; Bray-Curtis
+#   and Aitchison PERMANOVA and dispersion tests are run alongside.
+#
 # Inputs:   snakemake@input$seurat_obj
 # Params:   method, unit, composition (analysis.composition settings)
 # Outputs:  results (folder of tables and figures), table (main TSV)

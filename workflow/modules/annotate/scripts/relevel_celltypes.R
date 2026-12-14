@@ -12,6 +12,11 @@
 #   and prefixes its columns with annotate.singler.label_prefix.
 #   With no spec, the table holds the labels only.
 #
+# Methods:
+#   SingleR labels were mapped to the cell-type levels in the settings (for
+#   example, CD4 and CD8 T cells to T cells), and each level was given a fixed
+#   order for figures and tests.
+#
 # Inputs:   snakemake@input$labels (TSV from singler)
 # Params:   spec
 # Outputs:  table (TSV), rds (same table with factor levels)

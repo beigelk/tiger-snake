@@ -11,6 +11,10 @@
 #   result to the cells on those source columns. With no spec, the table is
 #   empty and nothing is added.
 #
+# Methods:
+#   New sample-level columns were derived from the sample table using the
+#   rules in the settings and added to every cell of the sample.
+#
 # Inputs:   snakemake@input$sample_table (results/setup/samplesheet/sample_metadata.tsv)
 # Params:   spec
 # Outputs:  table (TSV), rds (with factor levels)

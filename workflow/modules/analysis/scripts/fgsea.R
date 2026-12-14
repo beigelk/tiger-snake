@@ -9,6 +9,11 @@
 #   The collection is analysis.fgsea.collections.<name>: an msigdbr
 #   category/subcategory, or a GMT file (no download at run time).
 #
+# Methods:
+#   Genes of each comparison and cell type were ranked by the statistic in the
+#   settings, and enrichment of the gene sets of the collection was tested
+#   with fgsea. P-values were adjusted with the Benjamini-Hochberg method.
+#
 # Inputs:   snakemake@input$de (combined DE table of the unit)
 # Params:   unit, collection (name + spec), fgsea (analysis.fgsea settings)
 # Outputs:  results (folder: <comparison>/<cell_type>/ tables and lollipops),

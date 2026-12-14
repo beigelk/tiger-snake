@@ -395,6 +395,7 @@ RunPairwiseCloneSizePseudobulkDE <- function(
             vol_file <- file.path(out_dir, paste0(file_prefix, "__volcano"))
             ok <- tryCatch({
               plot_pdf_and_png(plot = volcano_plot, filename = vol_file,
+                               caption = paste0("Volcano plot of clone-size pseudobulk differential expression for ", file_prefix, ": log2 fold change against -log10 adjusted p-value."),
                                h = volcano_height, w = volcano_width, res = volcano_res, log = verbose)
               TRUE
             }, error = function(e) {
@@ -414,12 +415,14 @@ RunPairwiseCloneSizePseudobulkDE <- function(
   rownames(summary_df) <- NULL
   if (nrow(summary_df) > 0)
     write_table(summary_df, file.path(output_prefix, "clonesize_summary"),
+                caption = "Summary of clone-size pseudobulk comparisons: pseudobulks per group and number of significant genes.",
                 tsv = TRUE, xlsx = write_xlsx, log = verbose)
 
   combined_results <- if (length(results_list) > 0) do.call(rbind, results_list) else data.frame()
   rownames(combined_results) <- NULL
   if (nrow(combined_results) > 0)
     write_table(combined_results, file.path(output_prefix, "clonesize_results_combined"),
+                caption = "Clone-size pseudobulk differential expression results for all comparisons combined.",
                 tsv = TRUE, xlsx = FALSE, log = verbose)
 
   elapsed <- round(difftime(Sys.time(), t0, units = "secs"), 1)

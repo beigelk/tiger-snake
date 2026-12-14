@@ -9,6 +9,12 @@
 #   RunPairwiseCloneSizePseudobulkDE() in workflow/lib/R/pseudobulk_clone.R.
 #   Comparison names are <condition>_<higher group>_vs_<lower group>.
 #
+# Methods:
+#   Counts of cells with a TCR clonotype were summed per sample, clone-size
+#   group and cell type. Within each condition and cell type, clone-size
+#   groups were compared with a paired pseudobulk design (sample as a blocking
+#   factor), with the method and thresholds in the settings.
+#
 # Inputs:   snakemake@input$seurat_obj (cells without a clonotype are dropped)
 # Params:   unit (clone_col, clone_levels, condition_col, conditions, ...), de
 # Outputs:  results (folder), combined (TSV)

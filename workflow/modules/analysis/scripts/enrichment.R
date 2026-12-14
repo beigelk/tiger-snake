@@ -9,6 +9,13 @@
 #   rule passes method = "ora" or "gsea". The OrgDb package (org.Hs.eg.db by
 #   default) and GO.db must be in the env.
 #
+# Methods:
+#   For each comparison and cell type, Gene Ontology enrichment was tested
+#   with clusterProfiler: over-representation (enrichGO) of the significant up
+#   and down genes against the tested genes, or gene set enrichment (gseGO) of
+#   the ranked genes, as set in the settings. P-values were adjusted with the
+#   Benjamini-Hochberg method.
+#
 # Inputs:   snakemake@input$de (combined DE table of the unit)
 # Params:   method, unit (ont), enrichment (analysis.enrichment settings), de
 # Outputs:  results (folder), done (TSV listing the tables written)

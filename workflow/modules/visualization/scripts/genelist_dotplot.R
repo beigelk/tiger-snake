@@ -9,6 +9,11 @@
 #   type; every examine_genes entry {name, gene_list (one gene per line),
 #   celltypes (optional)} is one figure pair.
 #
+# Methods:
+#   For each gene list in the settings, a dot plot (percent of expressing
+#   cells and scaled average expression) and stacked violin plots of
+#   normalised expression were drawn by condition and cell type.
+#
 # Inputs:   snakemake@input$seurat_obj, gene_lists
 # Params:   unit, size (visualization.genelist), figure_prefix
 # Outputs:  figures (folder), done (TSV)

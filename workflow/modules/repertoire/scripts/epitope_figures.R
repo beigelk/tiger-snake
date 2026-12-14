@@ -11,6 +11,11 @@
 #   more_figures.R (metadata UMAPs, CellStatPlot) is covered by
 #   visualization.umaps and proportion_plots.
 #
+# Methods:
+#   The fraction of epitope-matched cells assigned to each epitope species was
+#   plotted per condition and clone-size group, and a PCA of the per-sample
+#   epitope species fractions was drawn.
+#
 # Inputs:   snakemake@input$seurat_obj (epitope_annotate object)
 # Params:   cfg (repertoire config), figure_prefix
 # Outputs:  figures (folder), table (fractions, long)
@@ -47,12 +52,15 @@ if (nrow(fr_c) == 0) {
     fr_cs$group <- factor(fr_cs$group, levels = unique(c(ord, sort(unique(fr_cs$group)))))
   }
   plot_pdf_and_png(epitope_fraction_barplot(fr_c, "Epitope species per condition"),
-                   paste0(base, "__epitope_species__condition"), h = ec$height, w = ec$width / 2)
+                   paste0(base, "__epitope_species__condition"), h = ec$height, w = ec$width / 2,
+                   caption = "Fraction of the epitope-annotated TCR cells of each condition that match each epitope species.")
   plot_pdf_and_png(epitope_fraction_barplot(fr_cs, "Epitope species per condition and clone size"),
-                   paste0(base, "__epitope_species__condition__clone_size"), h = ec$height, w = ec$width)
+                   paste0(base, "__epitope_species__condition__clone_size"), h = ec$height, w = ec$width,
+                   caption = "Fraction of the epitope-annotated TCR cells of each condition and clone-size bin that match each epitope species.")
   pca <- epitope_pca(fr_cs %>% mutate(group = as.character(group)))
   if (!is.null(pca)) {
-    plot_pdf_and_png(pca$plot, paste0(base, "__epitope_species_PCA"), h = ec$height, w = ec$height * 1.3)
+    plot_pdf_and_png(pca$plot, paste0(base, "__epitope_species_PCA"), h = ec$height, w = ec$height * 1.3,
+                     caption = "PCA of the epitope species fractions (scaled) of each condition x clone-size group; colour is the clone size, shape the condition.")
   }
 }
 log_message("Done", "DONE")

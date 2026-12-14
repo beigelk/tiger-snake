@@ -133,3 +133,26 @@ def test_report():
     for heading in ("Samples", "TCR repertoire", "Analyses"):
         assert heading in text
     assert os.path.getsize(html) > 100_000  # figures are embedded
+
+
+def test_reproduce_scripts():
+    jobs = glob.glob(os.path.join(OUT, "reproduce", "*", "*.R"))
+    if not jobs:
+        pytest.skip("export.r_scripts off")
+    text = open(os.path.join(OUT, "reproduce", "annotate", "relevel_celltypes.R"), encoding="utf-8").read()
+    assert 'OUT <- "' in text and "snakemake <- new(\"Snakemake\"" in text
+    assert 'file.path(RERUN, "results/annotate/relevel_celltypes' in text
+    assert os.path.exists(os.path.join(OUT, "reproduce", "core", "R", "snake_init.R"))
+    listed = pd.read_csv(os.path.join(OUT, "reproduce", "jobs.tsv"), sep="\t")
+    assert len(listed) >= len(jobs)
+
+
+def test_rule_reports():
+    index = os.path.join(OUT, "reports", "rules", "index.html")
+    if not os.path.exists(index):
+        pytest.skip("no rule reports")
+    rep = os.path.join(OUT, "reports", "rules", "annotate", "annotate_object", "annotate_object")
+    for ext in (".html", ".docx", "_notion.docx"):
+        assert os.path.exists(rep + ext)
+    text = open(rep + ".html", encoding="utf-8").read()
+    assert "Methods" in text and "Figure 1. UMAP of the integrated object" in text

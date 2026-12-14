@@ -346,12 +346,14 @@ RunClusterProfilerORA <- function(
 
           plot_pdf_and_png(
             plot = ora_plots$dotplot,
+            caption = paste0("Over-representation analysis (clusterProfiler) for ", file_prefix, ": enriched terms, dot size is gene count, colour is adjusted p-value."),
             filename = file.path(out_dir, paste0(file_prefix, "__dotplot")),
             h = ora_plots$height, w = ora_plots$width, res = res, log = verbose
           )
 
           plot_pdf_and_png(
             plot = ora_plots$lollipop,
+            caption = paste0("Over-representation analysis (clusterProfiler) for ", file_prefix, ": gene ratio of enriched terms."),
             filename = file.path(out_dir, paste0(file_prefix, "__lollipop")),
             h = ora_plots$height, w = ora_plots$width, res = res, log = verbose
           )
@@ -628,6 +630,7 @@ RunClusterProfilerGSEA <- function(
         plot_pdf_and_png(
           plot = bar_plot$plot,
           filename = file.path(out_dir, paste0(file_prefix, "__barplot")),
+          caption = paste0("Enriched terms for ", file_prefix, ", ranked by adjusted p-value."),
           h = bar_plot$height, w = bar_plot$width, res = res, log = verbose
         )
       }
@@ -730,6 +733,7 @@ LoadAndPlotORA <- function(
 
     plot_pdf_and_png(
       plot = lolli, filename = filename_prefix,
+      caption = paste0("Over-representation lollipop plot (", basename(filename_prefix), ")."),
       h = if (!is.null(height)) height else auto_height,
       w = if (!is.null(width))  width  else auto_width,
       res = res
@@ -800,6 +804,7 @@ LoadAndPlotGSEA <- function(
 
     plot_pdf_and_png(
       plot = bar_plot$plot, filename = filename,
+      caption = paste0("Enriched terms bar plot (", basename(filename), ")."),
       h = if (!is.null(height)) height else bar_plot$height,
       w = if (!is.null(width))  width  else bar_plot$width,
       res = res
