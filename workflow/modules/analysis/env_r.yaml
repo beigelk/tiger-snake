@@ -37,4 +37,13 @@ dependencies:
   - bioconductor-org.hs.eg.db
   - bioconductor-sccomp
   - cmdstan             # sccomp's Stan models; cmdstanr comes from env_r.post.R
+  # cmdstanr's R dependencies, so env_r.post.R compiles nothing
+  - r-checkmate
+  - r-data.table
+  - r-jsonlite
+  - r-posterior
+  - r-processx
+  - r-r6
+  - r-withr
+  - zlib
   - bioconductor-speckle
