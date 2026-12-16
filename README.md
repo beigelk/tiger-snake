@@ -24,6 +24,7 @@ in `workflow/Snakefile`).
 | [annotate](workflow/modules/annotate/README.md) | SingleR labels, cell-type levels, sample metadata, scRepertoire clonotypes and clone sizes |
 | [repertoire](workflow/modules/repertoire/README.md) | Clone-size plots, clonal overlap, Trex embedding, epitope calls, tables and figures |
 | [analysis](workflow/modules/analysis/README.md) | Per `analyses` entry: subsets, single-cell / pseudobulk / clone-size DE, fgsea, clusterProfiler, composition (sccomp, propeller), coupling, trajectory |
+| [slingshot](workflow/modules/slingshot/README.md) | Per lineage group and comparison (`slingshot_info`): Slingshot lineages and pseudotime, condiments and per-sample tests, tradeSeq genes |
 | [visualization](workflow/modules/visualization/README.md) | UMAPs, proportions, gene-list dot plots, DE heatmaps, volcanos, fgsea lollipops, pathway + volcano panels, chord diagrams |
 | [custom](workflow/modules/custom/README.md) | Your own R scripts on a pipeline object, with logging and an env (optional) |
 | [report](workflow/modules/report/README.md) | One report of figures and tables as HTML, Word and Notion-ready Word, plus one methods-style report per rule |
@@ -154,8 +155,9 @@ source("workflow/modules/repertoire/scripts/epitope_annotate.R")   # or step thr
 
 R versions differ by module because of what conda-forge and bioconda
 build: annotate and repertoire use R 4.4 (scRepertoire 2.2), analysis and
-visualization R 4.5 (sccomp 2.x, speckle), and the trajectory step has its
-own R 4.4 env (monocle3). By default R uses only the env's packages
+visualization R 4.5 (sccomp 2.x, speckle), slingshot R 4.5 (slingshot,
+condiments, tradeSeq), and the trajectory step has its own R 4.4 env
+(monocle3). By default R uses only the env's packages
 (`software.r_library: null`); a library there goes first on every script's
 library path and must be built for that env's R.
 

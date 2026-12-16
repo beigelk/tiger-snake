@@ -158,3 +158,45 @@ set-resources:
     mem_mb: 240000
     runtime: 8:00:00
     time: 8:00:00
+
+  # slingshot module; tradeseq_fit and tradeseq_evaluatek also get
+  # cpus_per_task = slingshot.threads from the rule
+  slingshot_embed:
+    mem_mb: 64000
+    runtime: 2:00:00
+    time: 2:00:00
+
+  slingshot_fit:
+    mem_mb: 32000
+    runtime: 2:00:00
+    time: 2:00:00
+
+  slingshot_condiments:
+    mem_mb: 32000
+    runtime: 4:00:00
+    time: 4:00:00
+
+  slingshot_sample_tests:
+    mem_mb: 8000
+    runtime: 1:00:00
+    time: 1:00:00
+
+  tradeseq_evaluatek:
+    mem_mb: 64000
+    runtime: 8:00:00
+    time: 8:00:00
+
+  tradeseq_fit:
+    mem_mb: 64000
+    runtime: 24:00:00
+    time: 24:00:00
+
+  tradeseq_tests:
+    mem_mb: 32000
+    runtime: 2:00:00
+    time: 2:00:00
+
+  tradeseq_plots:
+    mem_mb: 32000
+    runtime: 1:00:00
+    time: 1:00:00

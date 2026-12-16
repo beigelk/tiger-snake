@@ -111,3 +111,48 @@ def test_analyses_can_start_from_epitope_object():
         Analyses({"modules": [], "analyses": {"EPI": {"ALL": {"seurat_obj": "epitope_editdist2"}}}}, _Paths())
     with pytest.raises(ValueError, match="is not"):
         Analyses(cfg | {"analyses": {"EPI": {"ALL": {"seurat_obj": "seurat_main"}}}}, _Paths())
+
+
+def test_slingshot_units_comparisons_and_settings():
+    from tiger_snake.analyses import Analyses
+
+    block = {"threads": 4, "n_pcs": 20, "tradeseq_nknots": 6, "integration": "none",
+             "lineage_groups": {"B": {"celltypes": ["B naive", "Plasma"], "n_pcs": 10},
+                                "T": {"celltypes": "CD8 T", "start_cluster": "CD8 naive"}}}
+    entries = [
+        {"condition_col": "Group", "control_level": "Control", "disease_level": ["CH22", "SCZ"]},
+        {"condition_col": "Group", "levels": ["Control", "CH22", "SCZ"], "all_pairs": True, "groups": ["T"],
+         "tradeseq_nknots": None, "integration": "harmony", "name": "pairs"},
+        {"condition_col": "Sex", "comparisons": [["F", "M"]], "groups": "B", "start_cluster": "c3"},
+    ]
+    an = Analyses({"slingshot": block, "analyses": {"A": {"ALL": {"slingshot_info": entries}}}}, _Paths())
+    units = {u["id"]: u for _, u in an.each("slingshot")}
+    assert list(units) == ["B__CH22_vs_Control", "B__SCZ_vs_Control", "T__CH22_vs_Control", "T__SCZ_vs_Control",
+                           "T__CH22_vs_Control__pairs", "T__SCZ_vs_Control__pairs", "T__SCZ_vs_CH22__pairs",
+                           "B__M_vs_F"]
+    # shared < lineage group < entry
+    assert units["B__CH22_vs_Control"]["settings"]["n_pcs"] == 10
+    assert units["T__CH22_vs_Control"]["settings"]["n_pcs"] == 20
+    assert units["T__CH22_vs_Control"]["settings"]["celltypes"] == ["CD8 T"]
+    assert units["T__SCZ_vs_CH22__pairs"]["settings"]["tradeseq_nknots"] is None
+    assert units["T__SCZ_vs_CH22__pairs"]["settings"]["integration"] == "harmony"
+    assert units["T__SCZ_vs_CH22__pairs"]["control_level"] == "CH22"
+    assert units["B__M_vs_F"]["settings"]["start_cluster"] == "c3"
+    assert "lineage_groups" not in units["B__M_vs_F"]["settings"]
+
+
+def test_slingshot_units_reject_bad_entries():
+    from tiger_snake.analyses import Analyses
+
+    block = {"n_pcs": 20, "lineage_groups": {"B": {"celltypes": ["B"]}}}
+    bad = [
+        ({"condition_col": "Group"}, "no comparison"),
+        ({"condition_col": "Group", "disease_level": "SCZ"}, "needs a control_level"),
+        ({"condition_col": "Group", "control_level": "A", "disease_level": "A"}, "compared with itself"),
+        ({"condition_col": "Group", "control_level": "A", "disease_level": "B", "groups": ["X"]}, "not in slingshot.lineage_groups"),
+        ({"condition_col": "Group", "control_level": "A", "disease_level": "B", "n_pc": 5}, "unknown key"),
+        ({"control_level": "A", "disease_level": "B"}, "condition_col is required"),
+    ]
+    for entry, msg in bad:
+        with pytest.raises(ValueError, match=msg):
+            Analyses({"slingshot": block, "analyses": {"A": {"ALL": {"slingshot_info": [entry]}}}}, _Paths())

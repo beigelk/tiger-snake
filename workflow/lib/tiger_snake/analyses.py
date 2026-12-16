@@ -15,6 +15,7 @@ lower-case keys::
           composition_info: [...]     # new, optional
           coupling_info: [...]        # new, optional
           trajectory_info: [...]      # new, optional
+          slingshot_info: [...]       # new, optional (slingshot module)
         TCR: {...}
 
 Each ``{analysis}`` wildcard is ``<name>_<type>`` (``MAIN_ANALYSIS_ALL``).
@@ -22,6 +23,7 @@ Each unit has an ``id`` that is the ``{unit}`` wildcard of its rule, made from
 its columns (``Condition__Monaco_celltype_level_1``) so paths are readable.
 """
 
+import os
 import re
 
 DE_KINDS = ("sc", "pseudobulk", "clone_size")
@@ -61,6 +63,117 @@ def _start_object(name, otype, value, config):
     if "repertoire" not in (config.get("modules") or []):
         raise ValueError(f"analyses.{name}.ALL.seurat_obj: {value} needs the repertoire module in `modules`")
     return int(m.group(1))
+
+
+# -- slingshot ------------------------------------------------------------------
+# Keys of a slingshot_info entry that say what to compare; every other key
+# overrides a setting of the slingshot block (or of the lineage group).
+SLINGSHOT_UNIT_KEYS = ("groups", "condition_col", "control_level", "disease_level", "disease_levels",
+                       "comparisons", "levels", "all_pairs", "name")
+LINEAGE_GROUP_KEYS = ("celltypes", "cluster_col", "start_cluster", "end_clusters", "naive_markers")
+
+
+_SCHEMA = os.path.join(os.path.dirname(__file__), "..", "..", "..", "config", "config.schema.yaml")
+
+
+def slingshot_setting_names():
+    """Settings of the slingshot block in the config schema (what an entry or group may override)."""
+    try:
+        import yaml
+
+        with open(_SCHEMA) as fh:
+            props = yaml.safe_load(fh)["properties"]["slingshot"]["properties"]
+        return set(props) - {"lineage_groups"}
+    except (OSError, KeyError, ImportError):
+        return set()
+
+
+def slingshot_comparisons(e, where):
+    """``[(control, disease), ...]`` of one slingshot_info entry.
+
+    Any of (combined, duplicates dropped, order kept):
+
+    - ``control_level`` with ``disease_level`` (one value or a list) or ``disease_levels``
+    - ``comparisons``: ``[[control, disease], ...]``
+    - ``levels`` with ``all_pairs: true``: every pair, the earlier level as control
+    """
+    pairs = []
+    ctrl = e.get("control_level")
+    dis = _as_list(e.get("disease_level")) + _as_list(e.get("disease_levels"))
+    if dis and ctrl is None:
+        raise ValueError(f"{where}: disease_level needs a control_level")
+    pairs += [(ctrl, d) for d in dis]
+    for c in _as_list(e.get("comparisons")):
+        c = _as_list(c)
+        if len(c) != 2:
+            raise ValueError(f"{where}: each of comparisons must be [control, disease], not {c}")
+        pairs.append((c[0], c[1]))
+    if e.get("all_pairs"):
+        lv = _as_list(e.get("levels"))
+        if len(lv) < 2:
+            raise ValueError(f"{where}: all_pairs needs at least two levels")
+        pairs += [(lv[i], lv[j]) for i in range(len(lv)) for j in range(i + 1, len(lv))]
+    pairs = [(str(a), str(b)) for a, b in pairs]
+    if not pairs:
+        raise ValueError(f"{where}: no comparison (give control_level + disease_level, comparisons, "
+                         "or levels + all_pairs: true)")
+    bad = [p for p in pairs if p[0] == p[1]]
+    if bad:
+        raise ValueError(f"{where}: a level is compared with itself: {bad}")
+    return list(dict.fromkeys(pairs))
+
+
+def slingshot_units(aid, entries, block):
+    """One unit per lineage group and comparison of an analysis' slingshot_info.
+
+    A unit's ``settings`` are the slingshot block's settings, then the lineage
+    group's, then the entry's own keys (later wins), so any setting can be
+    changed for one group or one comparison. ``id`` is
+    ``<group>__<disease>_vs_<control>`` (the ``{unit}`` wildcard).
+    """
+    shared = {k: v for k, v in block.items() if k != "lineage_groups"}
+    known = slingshot_setting_names() | set(shared) | set(LINEAGE_GROUP_KEYS)
+    groups_cfg = block.get("lineage_groups") or {}
+    units = []
+    for i, e in enumerate(_as_list(entries)):
+        where = f"analyses.{aid}.slingshot_info[{i}]"
+        if not isinstance(e, dict):
+            raise ValueError(f"{where} must be a mapping")
+        unknown = [k for k in e if k not in SLINGSHOT_UNIT_KEYS and k not in known]
+        if unknown:
+            raise ValueError(f"{where}: unknown key(s) {unknown}; use the comparison keys {list(SLINGSHOT_UNIT_KEYS)} "
+                             f"or a setting of the slingshot block")
+        if not e.get("condition_col"):
+            raise ValueError(f"{where}: condition_col is required")
+        groups = _as_list(e.get("groups")) or list(groups_cfg)
+        missing = [g for g in groups if g not in groups_cfg]
+        if missing:
+            raise ValueError(f"{where}: lineage group(s) {missing} are not in slingshot.lineage_groups "
+                             f"({list(groups_cfg)})")
+        if not groups:
+            raise ValueError(f"{where}: slingshot.lineage_groups is empty")
+        overrides = {k: v for k, v in e.items() if k not in SLINGSHOT_UNIT_KEYS}
+        for g in groups:
+            gspec = groups_cfg[g] or {}
+            bad = [k for k in gspec if k not in known]
+            if bad:
+                raise ValueError(f"slingshot.lineage_groups.{g}: unknown key(s) {bad}")
+            if not _as_list(gspec.get("celltypes")):
+                raise ValueError(f"slingshot.lineage_groups.{g}: celltypes is required")
+            for ctrl, dis in slingshot_comparisons(e, where):
+                settings = dict(shared)
+                settings.update({k: gspec.get(k) for k in LINEAGE_GROUP_KEYS})
+                settings.update({k: v for k, v in gspec.items() if k not in LINEAGE_GROUP_KEYS})
+                settings.update(overrides)
+                settings["celltypes"] = _as_list(settings.get("celltypes"))
+                settings["naive_markers"] = _as_list(settings.get("naive_markers"))
+                settings["end_clusters"] = _as_list(settings.get("end_clusters")) or None
+                uid = f"{g}__{dis}_vs_{ctrl}" + (f"__{e['name']}" if e.get("name") else "")
+                units.append({
+                    "id": _safe(uid), "group": g, "condition_col": e["condition_col"],
+                    "control_level": ctrl, "disease_level": dis, "settings": settings,
+                })
+    return units
 
 
 class Analyses:
@@ -176,6 +289,7 @@ class Analyses:
         add("coupling", [dict(e, id=_safe(e["name"])) for e in _as_list(spec.get("coupling_info"))])
         add("trajectory", [dict(e, id=_safe(e.get("name", e.get("celltype_col", "trajectory"))))
                            for e in _as_list(spec.get("trajectory_info"))])
+        add("slingshot", slingshot_units(aid, spec.get("slingshot_info"), self.config.get("slingshot") or {}))
 
     # -- lookups used by the rules ---------------------------------------------
     def ids(self):

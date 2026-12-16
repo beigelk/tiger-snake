@@ -113,6 +113,59 @@ def test_composition_propeller():
     assert len(pr) == 5
 
 
+SL = ("slingshot", "{rule}", "MAIN_ALL", "{unit}")
+
+
+def sl(rule, unit, *parts):
+    return path(*[p.format(rule=rule, unit=unit) for p in SL], *parts)
+
+
+def test_slingshot_finds_lineages_from_the_naive_cells():
+    # CD8 T cells re-clustered (one cell type), start = highest naive-marker score
+    scores = pd.read_csv(sl("slingshot_embed", "CD8_T__SCZ_vs_Control", "tables", "start_cluster_naive_scores.tsv"), sep="\t")
+    assert len(scores) >= 2 and scores["naive_score"].iloc[0] > scores["naive_score"].iloc[-1]
+    lin = pd.read_csv(sl("slingshot_fit", "CD8_T__SCZ_vs_Control", "tables", "lineages.tsv"), sep="\t")
+    assert (lin["start"] == scores["cluster"].iloc[0]).all()
+    assert len(lin) >= 1
+
+
+def test_slingshot_disease_cells_sit_further_along():
+    # CD8 T cells: one naive -> effector lineage, disease cells further along
+    for unit in ("CD8_T__SCZ_vs_Control", "CD8_T__CH22_vs_Control"):
+        ps = pd.read_csv(sl("slingshot_sample_tests", unit, "tables", "per_sample_summary.tsv"), sep="\t")
+        by = ps[ps["Lineage"] == "Lineage1"].groupby("condition")["mean_pseudotime"].mean()
+        disease = unit.split("__")[1].split("_vs_")[0]
+        assert by[disease] > by["Control"], unit
+        tests = pd.read_csv(sl("slingshot_sample_tests", unit, "tables", "sample_level_tests.tsv"), sep="\t")
+        assert tests["p_value"].notna().all()  # min_samples_per_condition: 2
+
+
+def test_slingshot_b_cells_branch():
+    # naive B cells -> memory or plasma cells: two lineages, lineage usage and fate selection tested
+    lin = pd.read_csv(sl("slingshot_fit", "B_cells__SCZ_vs_Control", "tables", "lineages.tsv"), sep="\t")
+    assert len(lin) >= 2 and lin["start"].nunique() == 1
+    tests = pd.read_csv(sl("slingshot_sample_tests", "B_cells__SCZ_vs_Control", "tables", "sample_level_tests.tsv"), sep="\t")
+    assert "lineage usage" in set(tests["measure"])
+    ct = pd.read_csv(sl("slingshot_condiments", "B_cells__SCZ_vs_Control", "tables", "condiments_tests.tsv"), sep="\t")
+    assert "fate_selection" in set(ct["test"])
+
+
+def test_slingshot_condiments_and_tradeseq():
+    ct = pd.read_csv(sl("slingshot_condiments", "CD8_T__SCZ_vs_Control", "tables", "condiments_tests.tsv"), sep="\t")
+    assert {"topology", "progression"} <= set(ct["test"])
+    cond = pd.read_csv(sl("tradeseq_tests", "CD8_T__SCZ_vs_Control", "tables", "tradeseq_conditionTest.tsv"), sep="\t")
+    # effector genes rise more steeply in disease
+    assert set(cond.head(10)["gene"]) & {"GZMB", "GZMH", "CX3CR1", "KLRG1"}
+    assert "fdr" in cond.columns
+    assert glob.glob(os.path.join(sl("tradeseq_plots", "CD8_T__SCZ_vs_Control", "figures"), "*.png"))
+
+
+def test_slingshot_null_knots_stops_at_evaluatek():
+    aic = pd.read_csv(sl("tradeseq_evaluatek", "CD8_T__SCZ_vs_CH22__knots", "tables", "evaluateK_aic.tsv"), sep="\t")
+    assert list(aic["knots"]) == [3, 4, 5]
+    assert not os.path.exists(os.path.join(RES, "slingshot", "tradeseq_fit", "MAIN_ALL", "CD8_T__SCZ_vs_CH22__knots"))
+
+
 def test_figures_drawn():
     for folder in [("visualization", "umaps", "MAIN_ALL", "figures"),
                    ("visualization", "volcano_plots", "MAIN_ALL", "sc__Group__Synth_celltype_level_1", "figures"),
@@ -156,3 +209,7 @@ def test_rule_reports():
         assert os.path.exists(rep + ext)
     text = open(rep + ".html", encoding="utf-8").read()
     assert "Methods" in text and "Figure 1. UMAP of the integrated object" in text
+    sling = os.path.join(OUT, "reports", "rules", "slingshot", "slingshot_fit", "slingshot_fit.html")
+    if os.path.exists(sling):
+        text = open(sling, encoding="utf-8").read()
+        assert "Slingshot" in text and "principal curves" in text

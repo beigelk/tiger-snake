@@ -1,0 +1,30 @@
+# R software for the slingshot module: Seurat (re-embedding), harmony,
+# Bioconductor slingshot, condiments and tradeSeq. Env and image:
+# tiger-slingshot-r. Everything comes from conda-forge and bioconda (no
+# post-install step); solves with slingshot 2.18, condiments 1.18 and
+# tradeSeq 1.24 on R 4.5.
+name: tiger-slingshot-r
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - r-base=4.5
+  - r-seurat>=5.1
+  - r-seuratobject
+  - r-qs2
+  - r-harmony
+  - r-dplyr
+  - r-tidyr
+  - r-tibble
+  - r-readr
+  - r-ggplot2
+  - r-ggrepel
+  - r-viridis
+  - bioconductor-singlecellexperiment
+  - bioconductor-slingshot
+  - bioconductor-condiments
+  - bioconductor-tradeseq
+  - bioconductor-biocparallel
+  - bioconductor-delayedmatrixstats  # used by slingshot (TrajectoryUtils), not in its conda recipe
+  - r-randomforest                   # condiments fateSelectionTest (suggested, not a conda dependency)

@@ -65,13 +65,14 @@ name_slurm_jobs(re.sub(r"[^A-Za-z0-9_-]", "_", f"tiger-snake_{PROJECT}")[:50], l
 # Modules are included in this order, whatever order the config lists them
 # in, because later modules use names defined by earlier ones. Each module
 # also needs the modules listed in MODULE_NEEDS.
-MODULE_ORDER = ["setup", "preprocess", "integrate", "annotate", "repertoire", "analysis", "visualization", "custom", "report"]
+MODULE_ORDER = ["setup", "preprocess", "integrate", "annotate", "repertoire", "analysis", "slingshot", "visualization", "custom", "report"]
 MODULE_NEEDS = {
     "preprocess": ["setup"],
     "integrate": ["preprocess"],
     "annotate": ["integrate"],
     "repertoire": ["annotate"],
     "analysis": ["annotate"],
+    "slingshot": ["analysis"],
     "visualization": ["analysis"],
     "custom": ["annotate"],
     "report": ["setup"],

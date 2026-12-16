@@ -13,8 +13,10 @@ the sample matching runs:
 Cells come from five types (CD4 T, CD8 T, B, NK, monocytes) with marker
 genes, some cytokines that differ by condition, and mitochondrial genes. T
 cells get TRA and TRB contigs; a few clones are expanded, more so in the
-CH22 + Psychosis samples. A SingleR reference (one mean profile per type,
-genes x labels CSV) goes with them.
+CH22 + Psychosis samples. CD8 T cells run from naive to effector and B
+cells from naive to memory or plasma cells, further along in CH22 and
+CH22 + Psychosis (for the slingshot module). A SingleR reference (one mean
+profile per type, genes x labels CSV) goes with them.
 
 Usage:
     python tests/make_synthetic.py --out tests/data
@@ -40,8 +42,17 @@ MARKERS = {
 CYTOKINES = ["IFNG", "IL2", "TNF", "IL17A", "IL4", "IL10", "IL6", "CXCL8", "IL1B", "CCL5"]
 MT = [f"MT-{g}" for g in ["CO1", "CO2", "CO3", "ND1", "ND2", "ND4", "ATP6", "CYB"]]
 N_FILLER = 600
-# Up in T cells of CH22 (more in CH22 + Psychosis); a gene set in gene_sets.gmt
+# Up in CD4 T cells of CH22 (more in CH22 + Psychosis); a gene set in gene_sets.gmt
 DISEASE_UP = ["IFNG", "TNF", "IL17A"] + [f"GENE{i}" for i in range(1, 16)]
+# Trajectories (slingshot module): genes that fall or rise with each cell's
+# position t in [0, 1]; B cells branch to memory or plasma cells
+TRAJ = {
+    "naive_t": ["SELL", "TCF7", "LEF1", "LRRN3"],
+    "effector_t": ["GZMB", "GZMH", "CX3CR1", "KLRG1"],
+    "naive_b": ["TCL1A", "IGHD", "FCER2", "BACH2"],
+    "memory_b": ["CD27", "AIM2", "TNFRSF13B", "FCRL4"],
+    "plasma_b": ["MZB1", "JCHAIN", "XBP1", "PRDM1"],
+}
 
 # (clinical VCFS.ID, h5 sample part, condition, genotype, sex, include)
 SAMPLES = [
@@ -64,7 +75,8 @@ def gene_names():
         for g in MARKERS[t]:
             if g not in genes:
                 genes.append(g)
-    return genes + CYTOKINES + [f"GENE{i}" for i in range(1, N_FILLER + 1)] + MT
+    traj = [g for gs in TRAJ.values() for g in gs if g not in genes]
+    return genes + CYTOKINES + traj + [f"GENE{i}" for i in range(1, N_FILLER + 1)] + MT
 
 
 def type_profiles(genes, rng):
@@ -86,9 +98,22 @@ def simulate_sample(rng, genes, prof, condition, n_cells):
     size = rng.lognormal(0, 0.35, size=n_cells)
     mu = prof[:, types] * size[None, :]
     if condition != "Control":
-        tcell = np.isin(types, [0, 1])
+        tcell = types == 0  # CD4 T cells only, so CD8 T cells of both conditions mix (slingshot)
         for g in DISEASE_UP:
             mu[genes.index(g), tcell] += 4 if condition == "CH22 + Psychosis" else 2
+    # trajectories: disease cells sit further along (t), and more B cells
+    # become plasma cells
+    a, b = (1.3, 2.0) if condition == "Control" else (2.2, 1.3)
+    t = rng.beta(a, b, size=n_cells)
+    idx = lambda gs: [genes.index(g) for g in gs]
+    cd8, bc = types == 1, types == 2
+    mu[np.ix_(idx(TRAJ["naive_t"]), np.where(cd8)[0])] += 10 * (1 - t[cd8])
+    # effector genes also rise more steeply in disease (tradeSeq conditionTest)
+    mu[np.ix_(idx(TRAJ["effector_t"]), np.where(cd8)[0])] += (10 if condition == "Control" else 16) * t[cd8]
+    mu[np.ix_(idx(TRAJ["naive_b"]), np.where(bc)[0])] += 10 * (1 - t[bc])
+    plasma = rng.random(n_cells) < (0.35 if condition == "Control" else 0.65)
+    for fate, sel in (("memory_b", bc & ~plasma), ("plasma_b", bc & plasma)):
+        mu[np.ix_(idx(TRAJ[fate]), np.where(sel)[0])] += 10 * t[sel]
     counts = rng.poisson(mu)
     # a few low-quality cells: tiny libraries and high mitochondrial share
     bad = rng.choice(n_cells, size=max(1, n_cells // 25), replace=False)
@@ -253,8 +278,20 @@ def config(out):
             },
             "umap_columns": ["Synth_labels", "Synth_celltype_level_1", "Psychosis", "Clone_size"],
         },
-        "modules": ["setup", "preprocess", "integrate", "annotate", "repertoire", "analysis", "visualization",
-                    "custom", "report"],
+        "modules": ["setup", "preprocess", "integrate", "annotate", "repertoire", "analysis", "slingshot",
+                    "visualization", "custom", "report"],
+        "slingshot": {
+            "celltype_col": "Synth_labels", "sample_col": "Sample_ID",
+            "lineage_groups": {
+                "CD8_T": {"celltypes": ["CD8 T cells"], "naive_markers": TRAJ["naive_t"]},
+                "B_cells": {"celltypes": ["B cells"], "naive_markers": TRAJ["naive_b"], "n_pcs": 8,
+                            "recluster_resolution": 1.5},
+            },
+            "min_cells": 100, "min_cluster_cells": 10, "n_hvg": 300, "n_pcs": 10, "recluster_resolution": 0.8,
+            "topology_reps": 10, "min_cells_per_sample": 10, "min_samples_per_condition": 2,
+            "tradeseq_n_genes": 150, "tradeseq_nknots": 4, "tradeseq_k_range": [3, 4, 5], "tradeseq_k_genes": 40,
+            "n_top_genes_plot": 10, "n_top_genes_umap": 3, "threads": 2,
+        },
         "custom": {"scripts": [{"name": "metadata_umaps",
                                 "script": "workflow/modules/custom/examples/metadata_umaps.R",
                                 "params": {"columns": ["Sex"], "celltype_col": "Synth_labels"}}]},
@@ -288,6 +325,12 @@ def config(out):
                     "composition_info": [{"group_by": "Group", "celltype_col": ["Synth_labels"],
                                           "method": ["propeller", "sccomp"], "remove_outliers": False,
                                           "group_levels": ["Control", "CH22", "SCZ"]}],
+                    "slingshot_info": [
+                        {"condition_col": "Group", "control_level": "Control", "disease_level": ["CH22", "SCZ"]},
+                        # evaluateK path and per-entry settings: CH22 vs SCZ, CD8 T only
+                        {"condition_col": "Group", "comparisons": [["CH22", "SCZ"]], "groups": ["CD8_T"],
+                         "tradeseq_nknots": None, "integration": "harmony", "name": "knots"},
+                    ],
                 },
                 "TCR": {
                     "subset_info": [{"col": "Clone_size", "criteria": "NA", "invert": True,

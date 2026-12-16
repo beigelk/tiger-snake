@@ -12,7 +12,7 @@ project:
 seed: 42
 debug: false                     # true: save each R job's Snakemake object under debug/
 
-modules: [setup, preprocess, integrate, annotate, repertoire, analysis, visualization, report]   # + custom for your own scripts
+modules: [setup, preprocess, integrate, annotate, repertoire, analysis, slingshot, visualization, report]   # + custom for your own scripts
 
 # -- SOFTWARE -------------------------------------------------------------------
 software:
@@ -155,6 +155,16 @@ analyses:
         - {collections: [hallmark], on: [sc, pseudobulk]}
       composition_info:
         - {group_by: Condition, celltype_col: [Monaco_celltype_level_4], sample_col: sample.name, method: [sccomp, propeller]}
+      # Slingshot per lineage group (slingshot block below), one job per group
+      # and pair of levels. Here every pair of the three conditions; or
+      # control_level + disease_level (one or a list), or comparisons:
+      # [[control, disease], ...]. Any slingshot setting can be added to an
+      # entry to change it for these jobs only (e.g. integration: harmony).
+      slingshot_info:
+        - condition_col: Full_Condition
+          levels: [Control, CH22, CH22 + Psychosis]   # first of each pair = control
+          all_pairs: true
+          groups: [B_cells, T_cells]
     TCR:
       subset_info:
         - col: Clone_size
@@ -198,6 +208,51 @@ analyses:
           celltype_col: [Monaco_celltype_level_1]
           examine_genes:
             - {name: cytokines, gene_list: input/metadata/cytokines_of_interest.txt}
+
+# -- SLINGSHOT ------------------------------------------------------------------
+# Trajectories per lineage group, compared between conditions (add `slingshot`
+# to modules; jobs are listed per analysis in slingshot_info). A lineage group
+# can also set any of the settings below for itself. See
+# workflow/modules/slingshot/README.md.
+slingshot:
+  celltype_col: Monaco_labels        # the groups' celltypes are labels in this column
+  sample_col: sample.name
+  assay: RNA
+  lineage_groups:
+    B_cells:
+      celltypes: [Naive B cells, Non-switched memory B cells, Switched memory B cells, Exhausted B cells, Plasmablasts]
+      cluster_col: null              # null: the cell types (>= 3), else re-cluster
+      start_cluster: null            # null: highest naive-marker score; check the dot plot, then set it
+      end_clusters: null
+      naive_markers: [TCL1A, IGHD, FCER2, IL4R, BACH2, YBX3]
+    T_cells:
+      celltypes: [Naive CD4 T cells, T regulatory cells, Th1 cells, Th1/Th17 cells, Th17 cells, Th2 cells,
+                  Follicular helper T cells, Naive CD8 T cells, Central memory CD8 T cells,
+                  Effector memory CD8 T cells, Terminal effector CD8 T cells]
+      cluster_col: null
+      start_cluster: null
+      end_clusters: null
+      naive_markers: [CCR7, SELL, LEF1, TCF7, LRRN3, NOSIP]
+    # CD4 and CD8 T cells develop separately: if one looks like a branch of
+    # the other, split them into CD4_T and CD8_T groups.
+  min_cells: 200
+  reembed: true
+  n_hvg: 2000
+  n_pcs: 20
+  integration: none                  # none | harmony (on sample_col)
+  recluster_resolution: 0.6
+  trajectory_reduction: UMAP         # UMAP | PCA
+  imbalance_k: 20
+  imbalance_smooth: 40
+  topology_reps: 100
+  min_cells_per_sample: 20
+  min_samples_per_condition: 3
+  tradeseq_n_genes: 2000
+  tradeseq_nknots: 6                 # null: run evaluateK and stop there
+  tradeseq_max_cells: 10000
+  n_top_genes_plot: 20
+  fdr_cutoff: 0.05
+  threads: 4
 
 # -- VISUALIZATION --------------------------------------------------------------
 visualization:

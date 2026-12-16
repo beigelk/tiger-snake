@@ -55,6 +55,9 @@ bugs found on the way were fixed (listed at the end).
 | `dev/test.R` | (mock-up of the combo plot; the real one is `pathway_volcano_combo`) |
 | `utils/utils.R`, `utils_seurat.R` | `core/R/` (logging, `plot_pdf_and_png`, `write_table`) and `workflow/lib/R/{seurat_helpers,subset}.R` |
 | `rules/analysis/chi_square.smk` | dropped |
+| slingshot-pipeline (`config.R`, `templates/trajectory_analysis.Rmd`) | `slingshot` module: `slingshot` config block + `slingshot_info` per analysis; rules `slingshot_embed`, `slingshot_fit`, `slingshot_condiments`, `slingshot_sample_tests`, `tradeseq_evaluatek`, `tradeseq_fit`, `tradeseq_tests`, `tradeseq_plots` |
+| slingshot-pipeline `00_inspect_object.R` | the config check at the start of `slingshot_embed` |
+| slingshot-pipeline `make_analysis_files.R`, `run_all.R`, `templates/final_report.Rmd`, `install_packages.R` | `reproduce/slingshot/<job>.R`, Snakemake, the per-rule reports and `workflow/modules/slingshot/env_r.yaml` |
 
 ## Config keys
 

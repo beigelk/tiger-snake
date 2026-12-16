@@ -25,7 +25,7 @@ properties:
 
   modules:
     type: array
-    items: {type: string, enum: [setup, preprocess, integrate, annotate, repertoire, analysis, visualization, custom, report]}
+    items: {type: string, enum: [setup, preprocess, integrate, annotate, repertoire, analysis, slingshot, visualization, custom, report]}
     default: [setup, preprocess, integrate, annotate, repertoire, analysis, visualization, report]
     description: Modules to run. They always run in pipeline order, and each needs the ones before it (see MODULE_NEEDS in workflow/Snakefile).
 
@@ -403,7 +403,87 @@ properties:
           composition_info: {type: [array, "null"]}
           coupling_info: {type: [array, "null"]}
           trajectory_info: {type: [array, "null"]}
+          slingshot_info:
+            type: [array, "null"]
+            description: >
+              Slingshot jobs (slingshot module): {groups, condition_col} and the
+              comparisons as control_level + disease_level (one or a list),
+              comparisons: [[control, disease], ...], or levels + all_pairs:
+              true. Any other key overrides that setting of the slingshot
+              block for these jobs. See workflow/modules/slingshot/README.md.
+            items:
+              type: object
+              properties:
+                groups: {type: [array, string, "null"], description: "Names under slingshot.lineage_groups (default: all)"}
+                condition_col: {type: string}
+                control_level: {type: [string, number, boolean]}
+                disease_level: {type: [string, number, boolean, array]}
+                disease_levels: {type: [array, "null"]}
+                comparisons: {type: [array, "null"]}
+                levels: {type: [array, "null"]}
+                all_pairs: {type: boolean, default: false}
+                name: {type: [string, "null"], description: "Added to the job names, to tell apart two entries with the same comparisons"}
+              required: [condition_col]
         additionalProperties: false
+
+  # -- SLINGSHOT ----------------------------------------------------------------
+  slingshot:
+    type: object
+    default: {}
+    description: >
+      Settings of the slingshot module (Slingshot trajectories, condiments,
+      per-sample tests and tradeSeq per lineage group). The jobs are listed
+      per analysis in analyses.<name>.<type>.slingshot_info. A lineage group
+      or a slingshot_info entry can set any of these keys for itself.
+    properties:
+      lineage_groups:
+        type: object
+        default: {}
+        description: >
+          Each group is analysed on its own (own embedding, trajectory and
+          tests): {celltypes, cluster_col, start_cluster, end_clusters,
+          naive_markers} plus any setting below to use for this group only.
+        additionalProperties:
+          type: object
+          required: [celltypes]
+          properties:
+            celltypes: {type: array, description: "Labels in celltype_col that belong to the group"}
+            cluster_col: {type: [string, "null"], default: null, description: "Column used as Slingshot clusters; null = celltype_col if the group has >= 3 types, else re-cluster"}
+            start_cluster: {type: [string, "null"], default: null, description: "Root cluster; null = highest naive-marker score (check the start-cluster dot plot, then set it)"}
+            end_clusters: {type: [array, "null"], default: null, description: "Known terminal clusters"}
+            naive_markers: {type: array, default: [], description: "Genes scored to suggest the start cluster"}
+      celltype_col: {type: string, default: celltype, description: "Column with the cell-type labels the groups' celltypes refer to"}
+      sample_col: {type: string, default: Sample_ID, description: "Column with sample / donor IDs"}
+      assay: {type: string, default: RNA, description: "Assay with the raw counts"}
+      min_cells: {type: integer, default: 200, description: "Fewest cells (both conditions) a group needs"}
+      min_cluster_cells: {type: integer, default: 20, description: "Clusters with fewer cells are dropped before Slingshot"}
+      reembed: {type: boolean, default: true, description: "Re-run variable genes, PCA and UMAP on the group's cells (else reuse the object's reductions)"}
+      n_hvg: {type: integer, default: 2000}
+      n_pcs: {type: integer, default: 20}
+      integration: {type: string, enum: [none, harmony], default: none, description: "Harmony on sample_col before the UMAP"}
+      recluster_resolution: {type: number, default: 0.6, description: "FindClusters resolution when re-clustering"}
+      trajectory_reduction: {type: string, enum: [UMAP, PCA], default: UMAP, description: "Reduction Slingshot is fitted on (PCA curves are projected onto the UMAP for plots)"}
+      marker_panel:
+        type: array
+        default: [CCR7, SELL, TCF7, LEF1, IL7R, CD27, CD28, GZMK, GZMB, PRF1, NKG7, FOXP3, IL2RA, PDCD1, TOX, MKI67,
+                  TCL1A, IGHD, IGHM, FCER2, CD24, MME, IGHG1, IGHA1, ITGAX, TBX21, FCRL5, MZB1, JCHAIN, XBP1, PRDM1]
+        description: "Genes in the start-cluster dot plot (with naive_markers); missing genes are skipped"
+      condition_colors: {type: [array, "null"], default: null, description: "Two colours: control, disease"}
+      imbalance_k: {type: integer, default: 20}
+      imbalance_smooth: {type: integer, default: 40}
+      topology_reps: {type: integer, default: 100, description: "Permutations in condiments topologyTest"}
+      min_cells_per_sample: {type: integer, default: 20, description: "Samples with fewer cells in the group are left out of the per-sample tests"}
+      min_samples_per_condition: {type: integer, default: 3, description: "Fewest samples per condition for a per-sample Wilcoxon test"}
+      tradeseq_n_genes: {type: integer, default: 2000, description: "Variable genes fitted by tradeSeq"}
+      tradeseq_min_frac: {type: number, default: 0.01, description: "Fitted genes must be detected in at least this fraction of cells"}
+      tradeseq_nknots: {type: [integer, "null"], default: 6, description: "Knots of the tradeSeq GAMs; null = run evaluateK (tradeseq_evaluatek) and stop there"}
+      tradeseq_k_range: {type: array, default: [3, 4, 5, 6, 7, 8], description: "Knots tried by evaluateK"}
+      tradeseq_k_genes: {type: integer, default: 200, description: "Genes evaluateK uses"}
+      tradeseq_max_cells: {type: integer, default: 10000, description: "Cells are subsampled, balanced by condition, above this"}
+      n_top_genes_plot: {type: integer, default: 20, description: "Genes in the smoother plots and heatmap"}
+      n_top_genes_umap: {type: integer, default: 6, description: "Genes drawn on the UMAP"}
+      fdr_cutoff: {type: number, default: 0.05}
+      threads: {type: integer, default: 4, description: "Cores for tradeSeq fitGAM (Slurm cpus_per_task)"}
 
   # -- VISUALIZATION ------------------------------------------------------------
   visualization:
