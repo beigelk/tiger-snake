@@ -42,7 +42,7 @@ os.environ["PYTHONPATH"] = os.pathsep.join(
 from snake_core.logging import log_message
 from snake_core.paths import ProjectPaths
 from snake_core.slurm_names import name_slurm_jobs
-from snake_core.software import module_env
+from snake_core.software import missing_envs_message, module_env
 from snake_core.targets import collect_targets
 
 from tiger_snake.context import context
@@ -114,9 +114,9 @@ for _d, _ss in SAMPLES.items():
             log_message(f"Skipping {_d}/{_s}: {_i.get('reason', 'excluded')}", level="WARN")
 
 
-def r_env(module, variant="r"):
+def r_env(module, variant="r", required=True):
     """Conda env or image of a module's R scripts."""
-    return module_env(module, config, MODULES_DIR, variant=variant)
+    return module_env(module, config, MODULES_DIR, variant=variant, required=required)
 
 
 # ==============================================================================
@@ -124,6 +124,12 @@ def r_env(module, variant="r"):
 # ==============================================================================
 for _module in MODULES:
     include: os.path.join(MODULES_DIR, _module, f"{_module}.smk")
+
+# software.mode conda: stop here when a module's named env was never built;
+# otherwise its first job fails with "Rscript: command not found"
+_missing_envs = missing_envs_message()
+if _missing_envs:
+    raise WorkflowError(_missing_envs)
 
 
 # ==============================================================================

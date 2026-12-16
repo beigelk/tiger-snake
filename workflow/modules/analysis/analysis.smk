@@ -287,8 +287,8 @@ rule trajectory:
     benchmark:
         P.benchmark("analysis", "trajectory", "{analysis}__{unit}")
     conda:
-        r_env("analysis", variant="trajectory").conda
+        r_env("analysis", variant="trajectory", required=False).conda
     container:
-        r_env("analysis", variant="trajectory").container
+        r_env("analysis", variant="trajectory", required=False).container
     script:
         os.path.join(AN_SCRIPTS, "trajectory.R")
