@@ -72,10 +72,13 @@ bash envs/create_module_envs.sh       # one conda env per module env file (tiger
 The env that runs Snakemake itself is created by the controller the first
 time it runs (`envs/conda_setup.sh`). Some R packages are not on conda and
 are installed after the env is built by the module's `env_r.post.R`: Trex
-(repertoire, from GitHub), cmdstanr and msigdbdf (analysis, from
-r-universe), msigdbdf (visualization). Those need internet once; on a
-server that blocks downloads, use GMT files for the gene sets and install
-Trex from a copy of its repository (`R CMD INSTALL Trex/` with the env's R).
+(repertoire, from GitHub) and cmdstanr (analysis, from r-universe). The
+analysis and visualization `env_r.post.R` also download the MSigDB gene sets
+that msigdbr (>= 26) reads into `resources/msigdbr/` in the pipeline folder
+(`analysis.fgsea.msigdbr_cache`), so fgsea jobs on compute nodes without
+internet find them there. Those steps need internet once; on a server that
+blocks downloads, use GMT files for the gene sets and install Trex from a
+copy of its repository (`R CMD INSTALL Trex/` with the env's R).
 
 ## Run
 

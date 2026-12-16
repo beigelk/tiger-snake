@@ -60,8 +60,10 @@ and a volcano plot, plus `tables/de_results_combined.tsv`.
 
 `env_r.yaml` (R 4.5: Seurat, edgeR, limma, DESeq2, fgsea, msigdbr,
 clusterProfiler, sccomp + CmdStan, speckle, vegan, emmeans). `env_r.post.R`
-adds msigdbdf (MSigDB data for msigdbr >= 10) and cmdstanr >= 0.9 (sccomp)
-from r-universe; with no internet, give the fgsea collections as GMT files.
+adds cmdstanr >= 0.9 (sccomp) from r-universe and downloads the MSigDB gene
+sets msigdbr >= 26 reads into `analysis.fgsea.msigdbr_cache` (default
+`resources/msigdbr/`, so jobs need no internet); with no internet at all,
+give the fgsea collections as GMT files.
 sccomp keeps its compiled models in the pipeline's cache folder, not in
 `$HOME`. `env_trajectory.yaml` (monocle3 >= 1.4) is only for `trajectory`.
 

@@ -26,3 +26,6 @@ renv/
 
 # Default R graphics device output
 Rplots.pdf
+
+# Downloaded reference data (msigdbr gene sets, ...)
+resources/

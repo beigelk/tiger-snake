@@ -170,6 +170,7 @@ rule pathway_volcano_combo:
     params:
         collection=fgsea_collection,
         species=AN_CFG["fgsea"]["species"],
+        msigdbr_cache=MSIGDBR_CACHE,
         combo=VIZ_CFG["combo"],
     log:
         P.log("visualization", "pathway_volcano_combo", "{analysis}__{unit}"),

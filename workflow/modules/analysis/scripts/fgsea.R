@@ -15,7 +15,7 @@
 #   with fgsea. P-values were adjusted with the Benjamini-Hochberg method.
 #
 # Inputs:   snakemake@input$de (combined DE table of the unit)
-# Params:   unit, collection (name + spec), fgsea (analysis.fgsea settings)
+# Params:   unit, collection (name + spec), fgsea (analysis.fgsea settings), msigdbr_cache
 # Outputs:  results (folder: <comparison>/<cell_type>/ tables and lollipops),
 #           combined (TSV)
 ###############################################################################
@@ -39,7 +39,8 @@ if (nrow(de) == 0) {
 } else {
   spec <- p$collection$spec
   pathways <- get_msigdb_pathways(
-    species = p$fgsea$species, category = spec$category, subcategory = spec$subcategory, gmt = spec$gmt
+    species = p$fgsea$species, category = spec$category, subcategory = spec$subcategory, gmt = spec$gmt,
+    cache_dir = smk@params$msigdbr_cache
   )
   res <- RunFgseaDE(
     de_results = de, pathways = pathways, pathway_name = p$collection$name,

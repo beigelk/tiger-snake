@@ -334,6 +334,14 @@ properties:
                 subcategory: {type: [string, "null"]}
                 gmt: {type: string}
           min_size: {type: integer, default: 30}
+          msigdbr_cache:
+            type: [string, "null"]
+            default: resources/msigdbr
+            description: >
+              Folder for the MSigDB gene sets msigdbr (>= 26) downloads once from
+              Zenodo (relative paths are under the pipeline folder).
+              envs/create_module_envs.sh fills it, so jobs on nodes without
+              internet need no download. null = R's default cache in ~/.cache.
           max_size: {type: integer, default: 500}
           padj_thresh: {type: number, default: 0.05}
           top_n: {type: integer, default: 10, description: "Pathways shown per lollipop"}

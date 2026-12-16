@@ -12,7 +12,7 @@
 #   was drawn beside a volcano plot highlighting their leading-edge genes.
 #
 # Inputs:   snakemake@input$de_results, fgsea_results (folders)
-# Params:   collection (name + spec), species, combo (visualization.combo)
+# Params:   collection (name + spec), species, msigdbr_cache, combo (visualization.combo)
 # Outputs:  figures (folder)
 ###############################################################################
 
@@ -24,7 +24,8 @@ source(file.path(lib, "pathway_volcano_combo.R"))
 
 c <- smk@params$collection
 k <- smk@params$combo
-pathways <- get_msigdb_pathways(smk@params$species, c$spec$category, c$spec$subcategory, c$spec$gmt)
+pathways <- get_msigdb_pathways(smk@params$species, c$spec$category, c$spec$subcategory, c$spec$gmt,
+                                 cache_dir = smk@params$msigdbr_cache)
 combos <- list_fgsea_results(smk@input$fgsea_results, c$name)
 dir.create(smk@output$figures, recursive = TRUE, showWarnings = FALSE)
 for (i in seq_len(nrow(combos))) {

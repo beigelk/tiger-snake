@@ -22,8 +22,9 @@ The analysis rules no longer draw volcanos and lollipops themselves; set
 ## Software
 
 `env_r.yaml` (R 4.5: Seurat, scCustomize, pheatmap, ggpubr, circlize,
-fgsea, msigdbr). `env_r.post.R` adds msigdbdf, only needed when the fgsea
-collections are msigdbr categories rather than GMT files.
+fgsea, msigdbr >= 26). `env_r.post.R` downloads the MSigDB gene sets into
+`analysis.fgsea.msigdbr_cache` (default `resources/msigdbr/`), only needed
+when the fgsea collections are msigdbr categories rather than GMT files.
 
 ## Rules
 

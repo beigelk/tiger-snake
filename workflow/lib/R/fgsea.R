@@ -30,10 +30,15 @@ suppressPackageStartupMessages({
 #' @param species,category,subcategory msigdbr species and collection ("H",
 #'   "C2" with "CP:KEGG", "C5" with "GO:BP", ...).
 #' @param gmt Optional GMT file; when given, msigdbr is not used.
+#' @param cache_dir Folder for msigdbr's gene-set download (msigdbr >= 26
+#'   downloads MSigDB once from Zenodo and caches it under
+#'   <cache_dir>/R/msigdbr). envs/create_module_envs.sh fills the default
+#'   folder, so jobs on nodes without internet find it there. NULL keeps
+#'   R's default cache (under ~/.cache).
 #' @return Named list of gene vectors.
 #' @export
 get_msigdb_pathways <- function(
-    species = "Homo sapiens", category = "H", subcategory = NULL, gmt = NULL
+    species = "Homo sapiens", category = "H", subcategory = NULL, gmt = NULL, cache_dir = NULL
 ) {
 
   # A GMT file (e.g. downloaded once from MSigDB) avoids any download at run time
@@ -44,6 +49,11 @@ get_msigdb_pathways <- function(
   }
 
   if (!requireNamespace("msigdbr", quietly = TRUE)) stop("The 'msigdbr' package is required.")
+  if (!is.null(cache_dir) && nzchar(cache_dir)) {
+    dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+    Sys.setenv(R_USER_CACHE_DIR = normalizePath(cache_dir))
+    log_message(sprintf("msigdbr gene-set cache: %s", tools::R_user_dir("msigdbr", "cache")), level = "INFO")
+  }
 
   msig_df <- tryCatch({
     # msigdbr >= 10 renamed category/subcategory to collection/subcollection

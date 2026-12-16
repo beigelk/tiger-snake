@@ -10,6 +10,11 @@ AN_SCRIPTS = os.path.join(MODULES_DIR, "analysis", "scripts")
 AN_CFG = config["analysis"]
 AN_ENV = r_env("analysis")
 AN = CTX.analyses
+# msigdbr's gene-set cache (filled by envs/create_module_envs.sh); absolute,
+# so every job and every reproduce/ script finds the same folder
+MSIGDBR_CACHE = AN_CFG["fgsea"].get("msigdbr_cache")
+if MSIGDBR_CACHE and not os.path.isabs(MSIGDBR_CACHE):
+    MSIGDBR_CACHE = os.path.join(REPO_DIR, MSIGDBR_CACHE)
 
 
 def an(rule_name, *parts):
@@ -142,6 +147,7 @@ rule fgsea:
             "spec": AN_CFG["fgsea"]["collections"][AN.unit("fgsea", wc.analysis, wc.unit)["collection"]],
         },
         fgsea=AN_CFG["fgsea"],
+        msigdbr_cache=MSIGDBR_CACHE,
     log:
         P.log("analysis", "fgsea", "{analysis}__{unit}"),
     benchmark:
