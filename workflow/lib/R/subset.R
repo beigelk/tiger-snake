@@ -24,8 +24,18 @@
 load_table <- function(file) {
   sep <- switch(tolower(tools::file_ext(file)), csv = ",", tsv = "\t", txt = "\t",
                 stop("Unsupported table extension: ", file))
-  read.table(file, sep = sep, header = TRUE, check.names = FALSE, stringsAsFactors = FALSE)
+  # UTF-8-BOM: Excel's "CSV UTF-8" starts the file with a byte-order mark,
+  # which would otherwise stick to the first column name ("\ufeffSubject_ID");
+  # comment.char "": a "#" in a cell must not cut the line
+  tbl <- read.table(file, sep = sep, header = TRUE, check.names = FALSE, stringsAsFactors = FALSE,
+                    fileEncoding = "UTF-8-BOM", comment.char = "", quote = "\"", fill = TRUE)
+  colnames(tbl) <- trimws(sub("^\ufeff", "", colnames(tbl)))
+  tbl
 }
+
+
+#' Column names quoted, so stray spaces or characters show in the log
+show_cols <- function(cols) paste(sprintf("'%s'", cols), collapse = ", ")
 
 
 #' Values of a column that match (or, with invert, do not match) the criteria
@@ -59,12 +69,35 @@ filter_meta <- function(meta, col, criteria, invert = FALSE) {
 #' @return Character vector of IDs.
 filter_table_ids <- function(tbl, subset.col, subset.criteria, table.id, seu.obj, seurat.id, invert = FALSE) {
   colnames(tbl) <- trimws(colnames(tbl))
-  for (c in c(subset.col, table.id)) if (!c %in% colnames(tbl)) stop(sprintf("Column %s not found in the subset table", c))
-  if (!seurat.id %in% colnames(seu.obj@meta.data)) stop(sprintf("Column %s not found in the object metadata", seurat.id))
-  tbl <- tbl[!is.na(tbl[[table.id]]), , drop = FALSE]
+  meta.cols <- colnames(seu.obj@meta.data)
+  log_message(sprintf("Subset table: %d rows; columns: %s", nrow(tbl), show_cols(colnames(tbl))), "INFO")
+  log_message(sprintf("Looking for col = '%s' and table_id = '%s' in the table, seurat_id = '%s' in the object",
+                      subset.col, table.id, seurat.id), "INFO")
+  for (c in c(subset.col, table.id)) {
+    if (!c %in% colnames(tbl)) {
+      near <- colnames(tbl)[tolower(gsub("[^A-Za-z0-9]", "", colnames(tbl))) == tolower(gsub("[^A-Za-z0-9]", "", c))]
+      stop(sprintf("Column '%s' not found in the subset table (key %s). Its columns: %s%s%s",
+                   c, if (c == table.id) "table_id" else "col", show_cols(colnames(tbl)),
+                   if (length(near)) sprintf(". Close match: %s", show_cols(near)) else "",
+                   if (ncol(tbl) == 1) ". Only one column was read: check the separator (.csv = comma, .tsv/.txt = tab)" else ""))
+    }
+  }
+  if (!seurat.id %in% meta.cols) {
+    stop(sprintf("Column '%s' (seurat_id) not found in the object metadata. Object columns: %s",
+                 seurat.id, show_cols(meta.cols)))
+  }
+  tbl <- tbl[!is.na(tbl[[table.id]]) & trimws(as.character(tbl[[table.id]])) != "", , drop = FALSE]
   vals <- filter_meta(tbl, subset.col, subset.criteria, invert)
-  ids <- as.character(tbl[[table.id]][as.character(tbl[[subset.col]]) %in% vals])
-  intersect(ids, as.character(unique(seu.obj@meta.data[[seurat.id]])))
+  ids <- trimws(as.character(tbl[[table.id]][as.character(tbl[[subset.col]]) %in% vals]))
+  obj.ids <- as.character(unique(seu.obj@meta.data[[seurat.id]]))
+  kept <- intersect(ids, obj.ids)
+  log_message(sprintf("%d IDs in the table match the criteria; %d of them are in the object's %s (%d IDs there)",
+                      length(unique(ids)), length(kept), seurat.id, length(obj.ids)), "INFO")
+  if (length(setdiff(ids, obj.ids))) {
+    log_message(sprintf("Table IDs not in the object: %s; object IDs look like: %s",
+                        show_cols(utils::head(setdiff(ids, obj.ids), 10)), show_cols(utils::head(obj.ids, 5))), "WARN")
+  }
+  kept
 }
 
 
